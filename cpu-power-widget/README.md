@@ -16,11 +16,11 @@ sampling window in Lua. Verified working on this machine (AMD Ryzen 9
   idle-cost-free per the plugin-host contract.
 - Click the widget to force an immediate sample.
 - Tooltip shows the exact wattage and the averaging window.
-- All colours follow the theme — no hard-coded hex. The icon is a
-  lightning-bolt glyph (`xsi-thunderbolt-symbolic` from hicolor); change
+- All colours follow the theme — no hard-coded hex. The icon is the
+  watts symbol (`xsi-physics-watts-symbolic` from hicolor); change
   `ICON_CANDIDATES` at the top of `init.lua` to another hicolor name,
-  e.g. `xsi-cpu-symbolic` (chip), `xsi-power-symbolic` (power ring),
-  `xsi-physics-watts-symbolic` (watts symbol). Candidates resolve in
+  e.g. `xsi-thunderbolt-symbolic` (bolt in ring), `xsi-cpu-symbolic`
+  (chip), `xsi-power-symbolic` (power ring). Candidates resolve in
   order; unresolvable names are skipped, never fatal. Note: with
   `icon_theme = ""` only the hicolor namespace resolves (Papirus and
   Adwaita names fall through), and the bar's icon rasteriser only

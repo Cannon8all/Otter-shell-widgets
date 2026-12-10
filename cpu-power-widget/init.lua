@@ -71,9 +71,9 @@ local MAX_WATTS = nil -- e.g. 105 for a Ryzen 9 5950X
 -- paths), so user-installed icons under ~/.local/share never render;
 -- stick to system theme names here.
 local ICON_CANDIDATES = {
+  "xsi-physics-watts-symbolic",    -- watts symbol (hicolor base), primary
   "xsi-thunderbolt-symbolic",      -- lightning bolt glyph (hicolor base)
   "xsi-cpu-symbolic",              -- CPU chip glyph (hicolor base)
-  "xsi-physics-watts-symbolic",    -- watts symbol (hicolor base)
   "xsi-power-symbolic",            -- power symbol (hicolor base)
 }
 local icon_name = nil               -- resolved lazily, cached

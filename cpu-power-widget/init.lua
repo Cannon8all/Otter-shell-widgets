@@ -71,12 +71,10 @@ local MAX_WATTS = nil -- e.g. 105 for a Ryzen 9 5950X
 -- paths), so user-installed icons under ~/.local/share never render;
 -- stick to system theme names here.
 local ICON_CANDIDATES = {
-  "xsi-physics-watts-symbolic",    -- watts symbol (hicolor base), primary
+  "xsi-power-symbolic",            -- power glyph (hicolor base), primary
+  "xsi-physics-watts-symbolic",    -- watts symbol (hicolor base)
   "xsi-thunderbolt-symbolic",      -- lightning bolt glyph (hicolor base)
   "xsi-cpu-symbolic",              -- CPU chip glyph (hicolor base)
-  -- xsi-power-symbolic is deliberately absent: its true shape is a
-  -- lightning bolt, but the bar's icon rasteriser mangles that SVG into
-  -- a star-shaped artefact, so it is not safe as a candidate here.
 }
 local icon_name = nil               -- resolved lazily, cached
 local icon_resolved = false
@@ -125,9 +123,10 @@ local running = false    -- guard against overlapping probes
 
 local FONT_SIZE = 13
 -- The bar already spaces widget slots, so a symmetric pad here stacks on
--- top of it and opens a visible gap after the value. Keep a small left
--- inset for the icon and no right pad at all.
-local PAD_LEFT = 4
+-- top of it and opens a visible gap after the value. Keep the left inset
+-- minimal: measured ink gaps around the widget were 19px left vs 16px
+-- right with PAD_LEFT=4; 1 balances them. No right pad at all.
+local PAD_LEFT = 1
 local PAD_RIGHT = 0
 
 local function label()

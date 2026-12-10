@@ -70,6 +70,7 @@ local function text_w(s, size)
   return #s * size * 0.72 + 4
 end
 local GAP = 6                      -- px between icon and value
+local TRAIL = 4                    -- px trailing pad after the watts value
 local ICON_SIZE = 14
 local FONT_SIZE = 13
 
@@ -173,7 +174,9 @@ local function draw_combo(wd, h)
     x = x + pisize + GAP
   end
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize, ptxt, psize, pcolor)
-  x = x + text_w(ptxt, psize)
+  -- Trailing pad: without it the watts value sits flush against the
+  -- memory icon, much tighter than the native groups' own spacing.
+  x = x + text_w(ptxt, psize) + TRAIL
   x = x + w.draw("memory", x, 0, h, view_mem, nil)
   sd.finish()
   if x ~= width then

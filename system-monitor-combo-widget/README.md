@@ -27,8 +27,9 @@ you.
   at once from a small cache file, and live averages resume within a few
   seconds.
 - Tooltip: one block with every value stacked below each other — CPU
-  usage, load averages, temperature, power draw, RAM (and swap in GiB
-  when swap is in use).
+  usage, load averages, temperature, power draw, RAM, and a Swap line in
+  GiB when swap is in use (zram or a disk swap, whichever the kernel
+  reports).
 - Click menu: one row per temperature sensor, like the native temperature
   widget. Clicking also forces a fresh power sample immediately.
 - A missing sensor shows `N/A`, never a crash.

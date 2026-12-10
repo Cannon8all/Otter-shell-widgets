@@ -220,6 +220,11 @@ return {
     local txt = label()
 
     sd.begin(w, h)
+    -- Invisible full-widget plate, like the cmd-watch example: sd.hit tags
+    -- the node before it, so this makes the whole widget (icon included) the
+    -- click target instead of only the value text. Alpha 00 draws nothing.
+    sd.rect(0, 0, w, h, 0x00000000, 4)
+    sd.hit(1)
     if iname then
       sd.icon(tx, iy, iname, isize, icolor)
       tx = tx + isize + GAP
@@ -230,7 +235,6 @@ return {
     if tx + text_w(txt, size) <= w then
       sd.text(tx, math.floor(h / 2) + math.floor(size / 3) - size, txt, size, tcolor)
     end
-    sd.hit(1)                       -- tags the last drawn node; click target
     sd.finish()
   end,
 

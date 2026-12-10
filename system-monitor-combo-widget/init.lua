@@ -1,5 +1,5 @@
--- System-Monitor-Combo-Widget: CPU usage, CPU power draw, CPU temperature
--- and memory usage packed into one bar slot, in that order. The first three are drawn
+-- System-Monitor-Combo-Widget: CPU usage, CPU temperature, CPU power
+-- draw and memory usage packed into one bar slot, in that order. The first three are drawn
 -- as the native widget views (otter.ui.widgets) back to back in a single
 -- frame, so icons, colours and thresholds stay exactly as configured for
 -- cpu_load, cpu_temp and memory. Usage, temperature and memory are read
@@ -158,8 +158,9 @@ local function draw_combo(wd, h)
   view_mem.percent = mem_pct
   local x = 0
   x = x + w.draw("cpu_load", x, 0, h, view_cpu, nil)
+  x = x + w.draw("cpu_temp", x, 0, h, view_temp, nil)
   -- Power group, drawn by hand: icon + watts in the theme colours,
-  -- sitting between the two CPU groups.
+  -- sitting between the temperature and memory groups.
   local t = theme.get()
   local pcolor = watts and t.colors.accent or t.colors.muted
   local iname = resolve_icon()
@@ -173,7 +174,6 @@ local function draw_combo(wd, h)
   end
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize, ptxt, psize, pcolor)
   x = x + text_w(ptxt, psize)
-  x = x + w.draw("cpu_temp", x, 0, h, view_temp, nil)
   x = x + w.draw("memory", x, 0, h, view_mem, nil)
   sd.finish()
   if x ~= width then

@@ -1,14 +1,14 @@
 # System-Monitor-Combo-Widget
 
-One bar slot that shows **CPU usage, CPU temperature, memory usage and
-CPU power draw** together, replacing the three separate `cpu_load`,
+One bar slot that shows **CPU usage, CPU temperature, CPU power draw and
+memory usage** together, replacing the three separate `cpu_load`,
 `cpu_temp` and `memory` widgets (and the power reading of
 `cpu-power-widget`). Useful when the bar's widget slots are running out.
 
 ## What you see
 
-- Four icon + value groups in one slot, in this order: CPU %, CPU watts,
-  CPU °C, memory %.
+- Four icon + value groups in one slot, in this order: CPU %, CPU °C,
+  CPU watts, memory %.
 - The first three use the same native widget views as the separate
   widgets, so icons, colours and warning/critical thresholds stay exactly
   as configured (`cpu_load_*`, `cpu_temp_*`, `memory_*` in

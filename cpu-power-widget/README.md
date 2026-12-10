@@ -42,10 +42,6 @@ All in `init.lua`:
   as `nil` to keep the neutral accent colour.
 - `SAMPLE_MS` — sampling window in milliseconds; longer readings are
   smoother.
-- `ICON_CANDIDATES` — icon names tried in order; the first one your icon
-  theme has wins. Defaults: `xsi-power-symbolic`,
-  `xsi-physics-watts-symbolic`, `xsi-thunderbolt-symbolic`,
-  `xsi-cpu-symbolic`. Use names from a system icon theme (hicolor and up).
 
 ## Requirements
 

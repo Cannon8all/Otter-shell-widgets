@@ -2,15 +2,17 @@
 
 One bar slot that shows **CPU usage, CPU temperature, CPU power draw and
 memory usage** together. It is an alternative to listing those readings as
-separate widgets: adding it lets you drop the individual `cpu_load`,
-`cpu_temp` and `memory` entries, and the `cpu-power-widget` entry if you
-were using one, from the bar layout. That frees up slots when the bar's
-widget slots are running out. The CPU watts group covers everything
-`cpu-power-widget` did, including the reading, its tooltip line and the
-cache that repaints the last value straight after a bar reload, so that
-widget never needs to be installed alongside this one. The native widgets
-themselves stay installed and available; nothing is removed or changed for
-you.
+separate widgets:
+
+- **Frees bar slots.** Adding it lets you drop the individual `cpu_load`,
+  `cpu_temp` and `memory` entries, and the `cpu-power-widget` entry if you
+  were using one, from the bar layout. Useful when the bar's widget slots
+  are running out.
+- **No separate power widget needed.** The CPU watts group covers
+  everything `cpu-power-widget` did: the reading, its tooltip line and the
+  cache that repaints the last value straight after a bar reload.
+- **Nothing is removed for you.** The native widgets stay installed and
+  available; the combo only gives you the option of not listing them.
 
 ## What you see
 
@@ -26,7 +28,7 @@ you.
   readable. After a bar restart or reload the last known draw is repainted
   at once from a small cache file, and live averages resume within a few
   seconds.
-- Tooltip: one block with every value stacked below each other — CPU
+- Tooltip: one block with every value stacked below each other: CPU
   usage, load averages, temperature, power draw, RAM, and a Swap line in
   GiB when swap is in use (zram or a disk swap, whichever the kernel
   reports).
@@ -53,7 +55,7 @@ you.
    letters, digits, `-`, `_` and `.` in plugin names and folder names, so
    the folder is `system-monitor-combo-widget`.)
 
-3. That's it — the bar hot-reloads changed files. Widget status appears
+3. That's it. The bar hot-reloads changed files. Widget status appears
    under Settings → Plugins.
 
 ## Requirements

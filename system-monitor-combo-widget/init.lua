@@ -69,8 +69,9 @@ local function text_w(s, size)
   if ok and type(v) == "number" and v > 0 then return v end
   return #s * size * 0.72 + 4
 end
-local GAP = 6                      -- px between icon and value
-local TRAIL = 4                    -- px trailing pad after the watts value
+local LEAD = 3                     -- px pad before the icon, matching the
+local GAP = 2                      -- px between icon and value
+local TRAIL = 6                    -- px trailing pad after the watts value
 local ICON_SIZE = 14
 local FONT_SIZE = 13
 
@@ -169,6 +170,9 @@ local function draw_combo(wd, h)
   local pisize = math.min(ICON_SIZE, h - 6)
   local piy = math.floor((h - pisize) / 2)
   local ptxt = power_label()
+  -- Side pads: the native views carry their own leading/trailing space,
+  -- so the hand-drawn group adds the same amount on both sides.
+  x = x + LEAD
   if iname then
     sd.icon(x, piy, iname, pisize, pcolor)
     x = x + pisize + GAP

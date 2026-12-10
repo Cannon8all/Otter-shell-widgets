@@ -1,16 +1,22 @@
 # System-Monitor-Combo-Widget
 
-One bar slot that shows **CPU usage, CPU temperature and memory usage**
-together, replacing the three separate `cpu_load`, `cpu_temp` and `memory`
-widgets. Useful when the bar's widget slots are running out.
+One bar slot that shows **CPU usage, CPU temperature, memory usage and
+CPU power draw** together, replacing the three separate `cpu_load`,
+`cpu_temp` and `memory` widgets (and the power reading of
+`cpu-power-widget`). Useful when the bar's widget slots are running out.
 
 ## What you see
 
-- Three icon + value groups in one slot: CPU %, CPU °C, memory %.
-- Drawn with the same native widget views as the separate widgets, so
-  icons, colours and warning/critical thresholds stay exactly as configured
-  (`cpu_load_*`, `cpu_temp_*`, `memory_*` in `otter-bar.conf`).
-- Tooltip: CPU load averages, temperature, memory and swap in GiB.
+- Four icon + value groups in one slot: CPU %, CPU °C, memory %, CPU watts.
+- The first three use the same native widget views as the separate
+  widgets, so icons, colours and warning/critical thresholds stay exactly
+  as configured (`cpu_load_*`, `cpu_temp_*`, `memory_*` in
+  `otter-bar.conf`).
+- The power group reads the kernel RAPL energy counter and shows the
+  average package draw over the last few seconds, in the theme's accent
+  colour; `n/a` when no counter is readable.
+- Tooltip: CPU load averages, temperature, memory and swap in GiB, and
+  the current package draw.
 - Click menu: one row per temperature sensor, like the native temperature
   widget.
 - A missing sensor shows `N/A`, never a crash.
@@ -39,6 +45,9 @@ widgets. Useful when the bar's widget slots are running out.
 
 ## Requirements
 
-None beyond the native system info (`otter.desktop.sysinfo`) — the same
-data the separate `cpu_load`, `cpu_temp` and `memory` widgets read. No
-capabilities are declared: nothing is spawned, nothing is written to disk.
+Usage, temperature and memory come from the native system info
+(`otter.desktop.sysinfo`), the same data the separate widgets read. The
+power group needs the `spawn` capability (the widget's only declared
+capability) to read the RAPL energy counter; nothing is written to disk.
+On machines without a readable `package-0` counter the power group simply
+shows `n/a`.

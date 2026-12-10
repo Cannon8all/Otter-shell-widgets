@@ -16,6 +16,33 @@ local process = require("otter.process")
 local timer = require("otter.timer")
 local widgets = require("otter.ui.widgets")
 
+-- Small on-disk cache of the last reading. A theme change reloads this
+-- module and wipes widget state; without the cache the widget flashes grey
+-- "n/a" until the next probe lands, while native widgets repaint instantly.
+-- Restoring the cached value makes the repaint immediate and correctly
+-- themed. Needs the fs-write root in plugin.toml; if the host withholds the
+-- capability the require fails and the widget just runs uncached.
+local ok_fs, fs = pcall(require, "otter.fs")
+local CACHE_PATH = "~/.local/share/otter-shell/cpu-power-cache"
+local CACHE_MAX_AGE_MS = 10000   -- older readings are stale, show n/a
+
+local function cache_write(w, ms)
+  if not ok_fs then return end
+  pcall(fs.write, CACHE_PATH, w and string.format("%.4f %d", w, ms) or "")
+end
+
+local function cache_read()
+  if not ok_fs then return nil end
+  local ok, content = pcall(fs.read, CACHE_PATH)
+  if not ok or type(content) ~= "string" then return nil end
+  local ws, ms = content:match("^([%d%.]+)%s+(%d+)$")
+  local w, stamp = tonumber(ws), tonumber(ms)
+  if w and stamp and timer.now_ms() - stamp < CACHE_MAX_AGE_MS then
+    return w
+  end
+  return nil
+end
+
 -- ---- configuration ----------------------------------------------------
 
 -- Sampling window in milliseconds. Longer = smoother, less jittery watts.
@@ -117,6 +144,7 @@ local function sample()
       -- no RAPL on this machine (or no permission): show n/a
       if watts ~= nil then watts = nil end
       prev_uj, prev_ms = nil, nil
+      cache_write(nil)
       host.redraw()
       return
     end
@@ -133,11 +161,13 @@ local function sample()
         local w = (delta_uj / 1e6) / seconds
         if w ~= watts then
           watts = w
+          cache_write(w, now)
           host.redraw()       -- only a changed reading costs a frame
         end
       else
         -- energy_uj wrapped around; skip this interval
         watts = nil
+        cache_write(nil)
         host.redraw()
       end
     end
@@ -148,6 +178,7 @@ end
 -- Colours follow the theme: redraw when it changes.
 theme.subscribe(function() host.redraw() end)
 
+watts = cache_read()             -- repaint a reload with the last reading
 sample()
 timer.after(SEED_MS, sample)     -- first reading soon after a (re)load
 timer.every(SAMPLE_MS, sample)

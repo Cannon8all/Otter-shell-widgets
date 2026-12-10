@@ -28,12 +28,18 @@ sampling window in Lua. Verified working on this machine (AMD Ryzen 9
   `danger` above 85%.
 - Because every colour is a theme role and the widget subscribes to
   theme changes, switching palette or preset re-colours it live.
+- The last reading is cached in
+  `~/.local/share/otter-shell/cpu-power-cache` (the `fs-write` root in the
+  manifest). A theme change reloads the widget module and wipes state; the
+  cache lets the reload repaint immediately with the last value in the new
+  colours instead of flashing `n/a` until the next probe. Readings older
+  than 10 s are ignored as stale.
 
 ## Files
 
 ```
 cpu-power-widget/
-├── plugin.toml    manifest: kind = "widget", capabilities = ["spawn"]
+├── plugin.toml    manifest: kind = "widget", capabilities = ["spawn", fs-write root]
 ├── init.lua       measure / draw / event / tooltip exports + sampling
 └── README.md      this file
 ```
@@ -64,7 +70,7 @@ cpu-power-widget/
 
    ```conf
    cpu-power-widget_enabled = true
-   cpu-power-widget_capabilities = spawn
+   cpu-power-widget_capabilities = spawn, fs-write:~/.local/share/otter-shell/cpu-power-cache
    ```
 
 The host hot-reloads the widget when its files change. Check

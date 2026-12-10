@@ -74,7 +74,9 @@ local ICON_CANDIDATES = {
   "xsi-physics-watts-symbolic",    -- watts symbol (hicolor base), primary
   "xsi-thunderbolt-symbolic",      -- lightning bolt glyph (hicolor base)
   "xsi-cpu-symbolic",              -- CPU chip glyph (hicolor base)
-  "xsi-power-symbolic",            -- power symbol (hicolor base)
+  -- xsi-power-symbolic is deliberately absent: its true shape is a
+  -- lightning bolt, but the bar's icon rasteriser mangles that SVG into
+  -- a star-shaped artefact, so it is not safe as a candidate here.
 }
 local icon_name = nil               -- resolved lazily, cached
 local icon_resolved = false

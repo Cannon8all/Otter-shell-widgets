@@ -60,3 +60,11 @@ All in `init.lua`:
 - RAPL package energy is an estimate from the platform's counters —
   good enough to tell whether the CPU is working hard, not a lab
   measurement.
+
+## Possible future improvements
+
+- Host-side: a package-power field in `otter.desktop.sysinfo` (like the
+  existing `cpu` and `temperature` fields) would let the widget read the
+  counter in-process and drop its shell probe entirely.
+- Widget-side: throttling the cache writes would save almost nothing and
+  risks stale readings after a theme reload, so it is left as is.

@@ -32,7 +32,7 @@ end
 -- ---- configuration ----------------------------------------------------
 
 -- Sampling window in milliseconds. Longer = smoother, less jittery watts.
-local SAMPLE_MS = 2000
+local SAMPLE_MS = 3000   -- matches the native cpu_load/cpu_temp/memory widgets
 
 -- Delay before the first reading after a (re)load.
 local SEED_MS = 300

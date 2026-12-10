@@ -231,27 +231,29 @@ return {
 
   draw = draw_combo,
 
+  -- The host shows one tooltip record, so all values go into a single
+  -- text block, one value per line: usage, load, temperature, power, RAM.
   tooltip = function()
     local one, five, fifteen = si.load()
     local t = si.temperature()
     local m = si.memory()
     local lines = {
-      { text = string.format("CPU Usage: %d%%\nLoad: %.2f, %.2f, %.2f",
-                             cpu_pct, one, five, fifteen) },
-      { text = t and string.format("Temperature: %dC", math.floor(t + 0.5))
-                   or "Temperature: N/A" },
-      { text = string.format("Memory: %.1f/%.1f GiB (%d%%)",
-                             m.used / gib, m.total / gib, m.percent) },
-      { text = watts and string.format("CPU power: %.2f W (avg over 3.0s)", watts)
-                   or "CPU power: unavailable (no RAPL package counter)" },
+      string.format("CPU usage: %d%%", cpu_pct),
+      string.format("Load averages: %.2f, %.2f, %.2f", one, five, fifteen),
+      t and string.format("Temperature: %dC", math.floor(t + 0.5))
+        or "Temperature: N/A",
+      watts and string.format("Power: %.2f W (avg over 3.0s)", watts)
+        or "Power: unavailable (no RAPL package counter)",
+      string.format("RAM: %.1f/%.1f GiB (%d%%)",
+                    m.used / gib, m.total / gib, m.percent),
     }
     if m.swap_total > 0 then
-      lines[#lines + 1] = { text = string.format("Swap: %.1f/%.1f GiB (%d%%)",
-                                                 m.swap_used / gib,
-                                                 m.swap_total / gib,
-                                                 m.swap_percent) }
+      lines[#lines + 1] = string.format("Swap: %.1f/%.1f GiB (%d%%)",
+                                        m.swap_used / gib,
+                                        m.swap_total / gib,
+                                        m.swap_percent)
     end
-    return lines
+    return { { text = table.concat(lines, "\n") } }
   end,
 
   -- Same sensor list as the native cpu_temp click menu.

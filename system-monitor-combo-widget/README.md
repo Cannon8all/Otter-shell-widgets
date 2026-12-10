@@ -26,8 +26,9 @@ you.
   readable. After a bar restart or reload the last known draw is repainted
   at once from a small cache file, and live averages resume within a few
   seconds.
-- Tooltip: CPU load averages, temperature, memory and swap in GiB, and
-  the current package draw.
+- Tooltip: one block with every value stacked below each other — CPU
+  usage, load averages, temperature, power draw, RAM (and swap in GiB
+  when swap is in use).
 - Click menu: one row per temperature sensor, like the native temperature
   widget. Clicking also forces a fresh power sample immediately.
 - A missing sensor shows `N/A`, never a crash.

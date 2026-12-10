@@ -1,14 +1,6 @@
 -- cpu-power-widget: live CPU package power draw for otter-bar.
---
--- Reads the kernel's RAPL energy counter (powercap sysfs), keeps the
--- previous sample in widget state, and shows the average draw over the
--- sampling window in watts. No wattage API exists in the plugin host,
--- so the probe is a small shell command (needs the "spawn" capability)
--- that cats the counter; all maths happen here in Lua.
---
--- Works on any machine exposing /sys/class/powercap/*/energy_uj for a
--- "package-0" domain (Intel RAPL, and AMD via the amd_energy/rapl
--- modules). Otherwise the widget shows "n/a".
+-- Reads the kernel's RAPL energy counter and shows the average draw
+-- over the sampling window in watts; "n/a" when unavailable.
 
 local host = require("otter.host")
 local theme = require("otter.theme")
@@ -16,12 +8,6 @@ local process = require("otter.process")
 local timer = require("otter.timer")
 local widgets = require("otter.ui.widgets")
 
--- Small on-disk cache of the last reading. A theme change reloads this
--- module and wipes widget state; without the cache the widget flashes grey
--- "n/a" until the next probe lands, while native widgets repaint instantly.
--- Restoring the cached value makes the repaint immediate and correctly
--- themed. Needs the fs-write root in plugin.toml; if the host withholds the
--- capability the require fails and the widget just runs uncached.
 local ok_fs, fs = pcall(require, "otter.fs")
 local CACHE_PATH = "~/.local/share/otter-shell/cpu-power-cache"
 local CACHE_MAX_AGE_MS = 10000   -- older readings are stale, show n/a
@@ -48,28 +34,14 @@ end
 -- Sampling window in milliseconds. Longer = smoother, less jittery watts.
 local SAMPLE_MS = 2000
 
--- Delay for the one-shot probe that seeds the first reading after a load.
--- A theme change reloads this module, and waiting a full SAMPLE_MS window
--- would leave it grey "n/a" for seconds while native widgets repaint at
--- once; the seed fills icon and value within SEED_MS instead.
+-- Delay before the first reading after a (re)load.
 local SEED_MS = 300
 
 -- Optional upper bound for colour scaling, e.g. the CPU's TDP in watts.
 -- nil = keep the neutral icon colour at any draw.
 local MAX_WATTS = nil -- e.g. 105 for a Ryzen 9 5950X
 
--- Drawing style matches the bar's other system-monitor widgets:
--- a coloured icon glyph, a small gap, then the value in the same colour.
--- Every colour is a theme role (see otter-theme tokens), so the widget
--- follows the selected palette/preset; nothing is hard-coded.
--- Icon candidates, tried in order; the first one the icon theme resolves
--- wins. The xsi-* names live in hicolor, the base theme every theme
--- inherits, so they resolve even when a coloured theme lacks the glyph.
--- An unresolvable name would make sd.icon raise and the host unload the
--- plugin, so the draw guards with widgets.icon_exists like active_window.
--- Note: the bar's icon rasteriser only searches XDG_DATA_DIRS (system
--- paths), so user-installed icons under ~/.local/share never render;
--- stick to system theme names here.
+-- Icon names tried in order; the first one the icon theme resolves wins.
 local ICON_CANDIDATES = {
   "xsi-power-symbolic",            -- power glyph (hicolor base), primary
   "xsi-physics-watts-symbolic",    -- watts symbol (hicolor base)
@@ -90,16 +62,13 @@ local function resolve_icon()
   end
   return icon_name                  -- nil = draw text only, never raise
 end
--- Width of `s` at font size `size`. Prefers the bar's own measurer; if its
--- signature does not cooperate, falls back to a generous per-char estimate.
+-- Width of `s` at font size `size`.
 local function text_w(s, size)
   local ok, v = pcall(widgets.text_width, s, size)
   if ok and type(v) == "number" and v > 0 then return v end
   return #s * size * 0.72 + 4
 end
 local GAP = 6                        -- px between icon and value
--- 14, not the bar's nominal 16: the chip glyph fills its whole box, so a
--- 16px draw reads bigger than the native widgets' ~14px glyphs.
 local ICON_SIZE = 14
 
 -- Probe: print the RAPL package energy counter in microjoules.
@@ -122,10 +91,6 @@ local watts = nil        -- last computed average draw
 local running = false    -- guard against overlapping probes
 
 local FONT_SIZE = 13
--- The bar already spaces widget slots, so a symmetric pad here stacks on
--- top of it and opens a visible gap after the value. Keep the left inset
--- minimal: measured ink gaps around the widget were 19px left vs 16px
--- right with PAD_LEFT=4; 1 balances them. No right pad at all.
 local PAD_LEFT = 1
 local PAD_RIGHT = 0
 
@@ -164,7 +129,7 @@ local function sample()
         if w ~= watts then
           watts = w
           cache_write(w, now)
-          host.redraw()       -- only a changed reading costs a frame
+          host.redraw()
         end
       else
         -- energy_uj wrapped around; skip this interval
@@ -187,8 +152,6 @@ timer.every(SAMPLE_MS, sample)
 
 -- ---- drawing ----------------------------------------------------------
 
--- Icon and value text carry the same status colour from the theme's
--- semantic roles, like the bar's other monitor widgets.
 local function icon_color(t)
   if not watts then return t.colors.muted end     -- disabled content role
   if MAX_WATTS then
@@ -210,9 +173,6 @@ return {
   draw = function(w, h)
     local t = theme.get()
     local icolor = icon_color(t)
-    -- Bar convention (cpu_load, cpu_temp, battery): the value text shares the
-    -- widget's semantic status colour with its icon, so glyph and value move
-    -- together with the palette/preset instead of sitting in plain foreground.
     local tcolor = icolor
     local size = math.min(FONT_SIZE, h)
     local isize = math.min(ICON_SIZE, h - 6)
@@ -222,17 +182,14 @@ return {
     local txt = label()
 
     sd.begin(w, h)
-    -- Invisible full-widget plate, like the cmd-watch example: sd.hit tags
-    -- the node before it, so this makes the whole widget (icon included) the
-    -- click target instead of only the value text. Alpha 00 draws nothing.
+    -- Invisible full-widget plate: makes the whole widget the click target.
     sd.rect(0, 0, w, h, 0x00000000, 4)
     sd.hit(1)
     if iname then
       sd.icon(tx, iy, iname, isize, icolor)
       tx = tx + isize + GAP
     end
-    -- A node wider than the frame makes the host refuse the whole frame, so
-    -- shrink the value until it fits and drop it rather than overflow.
+    -- Shrink the value until it fits the frame, then drop it rather than overflow.
     while size > 9 and tx + text_w(txt, size) > w do size = size - 1 end
     if tx + text_w(txt, size) <= w then
       sd.text(tx, math.floor(h / 2) + math.floor(size / 3) - size, txt, size, tcolor)

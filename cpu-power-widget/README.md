@@ -2,7 +2,7 @@
 
 A bar widget for Otter Shell that shows the **live CPU package power draw
 in watts** (e.g. `73.4 W`), sampled from the kernel's RAPL power counter
-every 3 seconds.
+every 3 seconds. Compatible with both Intel and AMD CPUs.
 
 ## What you see
 

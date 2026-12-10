@@ -16,12 +16,16 @@ sampling window in Lua. Verified working on this machine (AMD Ryzen 9
   idle-cost-free per the plugin-host contract.
 - Click the widget to force an immediate sample.
 - Tooltip shows the exact wattage and the averaging window.
-- All colours follow the theme — no hard-coded hex. The icon is a simple
-  CPU chip glyph (`xsi-cpu-symbolic` from hicolor, like the other
-  monitor widgets' icons); change `ICON_CANDIDATES` at the top of
-  `init.lua` to any icon name in a system theme. Note: the bar's icon
-  rasteriser only searches system paths (its `XDG_DATA_DIRS`), so
-  user-installed icons under `~/.local/share` will not render.
+- All colours follow the theme — no hard-coded hex. The icon is a
+  lightning-bolt glyph (`xsi-thunderbolt-symbolic` from hicolor); change
+  `ICON_CANDIDATES` at the top of `init.lua` to another hicolor name,
+  e.g. `xsi-cpu-symbolic` (chip), `xsi-power-symbolic` (power ring),
+  `xsi-physics-watts-symbolic` (watts symbol). Candidates resolve in
+  order; unresolvable names are skipped, never fatal. Note: with
+  `icon_theme = ""` only the hicolor namespace resolves (Papirus and
+  Adwaita names fall through), and the bar's icon rasteriser only
+  searches system paths (its `XDG_DATA_DIRS`), so user-installed icons
+  under `~/.local/share` will not render.
 - Icon and value share one status role, like the other system-monitor
   widgets: theme `accent` normally; set `MAX_WATTS` to the CPU's TDP
   (e.g. `105`) and both switch to theme `warning` above 60% of it and

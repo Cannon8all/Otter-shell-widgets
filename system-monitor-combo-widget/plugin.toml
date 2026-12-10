@@ -1,0 +1,5 @@
+name = "system-monitor-combo-widget"
+version = "0.1.0"
+kind = "widget"
+description = "CPU usage, CPU temperature and memory usage in a single bar slot"
+capabilities = []

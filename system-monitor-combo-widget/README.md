@@ -33,7 +33,7 @@ separate widgets:
   GiB when swap is in use (zram or a disk swap, whichever the kernel
   reports).
 - Click menu: one row per temperature sensor, like the native temperature
-  widget. Clicking also forces a fresh power sample immediately.
+  widget. Middle-click forces a fresh power sample immediately.
 - A missing sensor shows `N/A`, never a crash.
 
 ## Install

@@ -187,6 +187,10 @@ local width = 0
 
 local function draw_combo(wd, h)
   sd.begin(wd, h)
+  -- Invisible full-widget plate, then the hit tag on it: makes the whole
+  -- widget the click target so pointer events reach event.
+  sd.rect(0, 0, wd, h, 0x00000000, 4)
+  sd.hit(1)
   view_cpu.percent = cpu_pct
   view_temp.celsius = celsius
   view_mem.percent = mem_pct
@@ -271,9 +275,10 @@ return {
     return items
   end,
 
-  -- Click also forces a fresh power sample immediately, as the
-  -- standalone cpu-power-widget did on left click.
+  -- A left click on a widget that exports menu opens the menu and sends
+  -- no click event, so the fresh-sample shortcut (as in the standalone
+  -- cpu-power-widget) lives on middle click instead.
   event = function(kind, id)
-    if kind == "click" and id == 1 then sample_power() end
+    if kind == "middle_click" and id == 1 then sample_power() end
   end,
 }

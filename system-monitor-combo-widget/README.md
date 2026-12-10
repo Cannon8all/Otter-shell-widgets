@@ -7,7 +7,8 @@ CPU power draw** together, replacing the three separate `cpu_load`,
 
 ## What you see
 
-- Four icon + value groups in one slot: CPU %, CPU °C, memory %, CPU watts.
+- Four icon + value groups in one slot, in this order: CPU %, CPU watts,
+  CPU °C, memory %.
 - The first three use the same native widget views as the separate
   widgets, so icons, colours and warning/critical thresholds stay exactly
   as configured (`cpu_load_*`, `cpu_temp_*`, `memory_*` in

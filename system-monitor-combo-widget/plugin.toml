@@ -2,4 +2,4 @@ name = "system-monitor-combo-widget"
 version = "0.1.0"
 kind = "widget"
 description = "CPU usage, CPU temperature, memory usage and CPU power draw in a single bar slot"
-capabilities = ["spawn"]
+capabilities = ["spawn", "fs-write:~/.local/share/otter-shell/cpu-power-cache"]

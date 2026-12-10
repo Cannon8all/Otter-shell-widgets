@@ -5,7 +5,8 @@
 -- cpu_load, cpu_temp and memory. Usage, temperature and memory are read
 -- in-process from otter.desktop.sysinfo; the power group reads the kernel
 -- RAPL energy counter (the widget's only spawned process) and shows n/a
--- when no counter is readable. Nothing is written to disk.
+-- when no counter is readable. The last reading is cached to one scoped
+-- file so a bar reload repaints it at once instead of showing n/a.
 
 local w = require("otter.ui.widgets")
 local host = require("otter.host")
@@ -79,6 +80,30 @@ local prev_uj, prev_ms = nil, nil  -- previous energy sample and its time
 local watts = nil                  -- last computed average draw
 local probing = false              -- guard against overlapping probes
 
+-- Reload cache: same file as cpu-power-widget, so the two share one cache
+-- and the grant is scoped to that single path. Holds the last reading and
+-- its timestamp only; readings older than the window count as stale.
+local ok_fs, fs = pcall(require, "otter.fs")
+local CACHE_PATH = "~/.local/share/otter-shell/cpu-power-cache"
+local CACHE_MAX_AGE_MS = 10000
+
+local function cache_write(w, ms)
+  if not ok_fs then return end
+  pcall(fs.write, CACHE_PATH, w and string.format("%.4f %d", w, ms) or "")
+end
+
+local function cache_read()
+  if not ok_fs then return nil end
+  local ok, content = pcall(fs.read, CACHE_PATH)
+  if not ok or type(content) ~= "string" then return nil end
+  local ws, ms = content:match("^([%d%.]+)%s+(%d+)$")
+  local w, stamp = tonumber(ws), tonumber(ms)
+  if w and stamp and timer.now_ms() - stamp < CACHE_MAX_AGE_MS then
+    return w
+  end
+  return nil
+end
+
 local function power_label()
   if not watts then return "n/a" end
   if watts >= 100 then return string.format("%.0f W", watts) end
@@ -94,6 +119,7 @@ local function sample_power()
       -- no RAPL on this machine (or no permission): show n/a
       if watts ~= nil then watts = nil; host.redraw() end
       prev_uj, prev_ms = nil, nil
+      cache_write(nil)
       return
     end
     local uj = tonumber((out or ""):match("(%d+)"))
@@ -105,9 +131,14 @@ local function sample_power()
         -- counter did not wrap; average draw over the window
         local seconds = (now - prev_ms) / 1000
         local wd = (delta_uj / 1e6) / seconds
-        if wd ~= watts then watts = wd; host.redraw() end
+        if wd ~= watts then
+          watts = wd
+          cache_write(wd, now)
+          host.redraw()
+        end
       else
         watts = nil                -- counter wrapped; skip this interval
+        cache_write(nil)
         host.redraw()
       end
     end
@@ -115,6 +146,7 @@ local function sample_power()
   end)
 end
 
+watts = cache_read()               -- repaint a reload with the last reading
 sample_power()
 timer.after(300, sample_power)     -- first reading soon after a (re)load
 
@@ -235,5 +267,11 @@ return {
       items[1] = { kind = "item", id = "", label = "No temperature sensors", enabled = "0" }
     end
     return items
+  end,
+
+  -- Click also forces a fresh power sample immediately, as the
+  -- standalone cpu-power-widget did on left click.
+  event = function(kind, id)
+    if kind == "click" and id == 1 then sample_power() end
   end,
 }

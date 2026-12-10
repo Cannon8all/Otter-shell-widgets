@@ -5,8 +5,12 @@ memory usage** together. It is an alternative to listing those readings as
 separate widgets: adding it lets you drop the individual `cpu_load`,
 `cpu_temp` and `memory` entries from the bar layout — and the
 `cpu-power-widget` entry, if you were using one — which frees up slots when
-the bar's widget slots are running out. The native widgets themselves stay
-installed and available; nothing is removed or changed for you.
+the bar's widget slots are running out. The CPU watts group covers
+everything `cpu-power-widget` did — the reading, its tooltip line and the
+cache that repaints the last value straight after a bar reload — so that
+widget never needs to be installed alongside this one. The native widgets
+themselves stay installed and available; nothing is removed or changed for
+you.
 
 ## What you see
 
@@ -19,11 +23,13 @@ installed and available; nothing is removed or changed for you.
 - The CPU watts group is drawn by this widget: it reads the kernel's RAPL
   energy counter and shows the average package draw over the last few
   seconds in the theme's accent colour, or `n/a` when no counter is
-  readable.
+  readable. After a bar restart or reload the last known draw is repainted
+  at once from a small cache file, and live averages resume within a few
+  seconds.
 - Tooltip: CPU load averages, temperature, memory and swap in GiB, and
   the current package draw.
 - Click menu: one row per temperature sensor, like the native temperature
-  widget.
+  widget. Clicking also forces a fresh power sample immediately.
 - A missing sensor shows `N/A`, never a crash.
 
 ## Install
@@ -52,7 +58,9 @@ installed and available; nothing is removed or changed for you.
 
 Usage, temperature and memory come from the native system info
 (`otter.desktop.sysinfo`), the same data the separate widgets read. The
-CPU watts group needs the `spawn` capability (the widget's only declared
-capability) to read the RAPL energy counter; nothing is written to disk.
-On machines without a readable `package-0` counter the group simply shows
-`n/a`.
+CPU watts group needs two declared capabilities: `spawn`, to read the RAPL
+energy counter, and a scoped `fs-write` grant for one cache file,
+`~/.local/share/otter-shell/cpu-power-cache`, which holds only the last
+reading and its timestamp so a bar reload can repaint it at once (the
+grant also covers reading that file). On machines without a readable
+`package-0` counter the group simply shows `n/a`.

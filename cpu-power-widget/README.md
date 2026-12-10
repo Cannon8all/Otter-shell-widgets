@@ -1,4 +1,4 @@
-# cpu-wattage — Otter Shell bar widget
+# cpu-power-widget — Otter Shell bar widget
 
 A small Lua bar widget for Otter Shell that shows the **live CPU package
 power draw in watts** (e.g. `73.4 W`).
@@ -32,7 +32,7 @@ sampling window in Lua. Verified working on this machine (AMD Ryzen 9
 ## Files
 
 ```
-cpu-wattage/
+cpu-power-widget/
 ├── plugin.toml    manifest: kind = "widget", capabilities = ["spawn"]
 ├── init.lua       measure / draw / event / tooltip exports + sampling
 └── README.md      this file
@@ -43,7 +43,7 @@ cpu-wattage/
 1. Copy the directory into the plugin search root:
 
    ```bash
-   cp -r cpu-wattage ~/.local/share/otter-shell/plugins/
+   cp -r cpu-power-widget ~/.local/share/otter-shell/plugins/
    ```
 
    While developing, skip the copy and point the host at this folder:
@@ -55,7 +55,7 @@ cpu-wattage/
 2. Add it to a bar layout in `~/.config/otter-shell/otter-bar.conf`:
 
    ```conf
-   layout_right = "plugin:cpu-wattage,clock"
+   layout_right = "plugin:cpu-power-widget,clock"
    ```
 
 3. Policy: nothing to do by default — the plugin is enabled unless
@@ -63,8 +63,8 @@ cpu-wattage/
    `_capabilities` key the policy grants everything declared. To narrow:
 
    ```conf
-   cpu-wattage_enabled = true
-   cpu-wattage_capabilities = spawn
+   cpu-power-widget_enabled = true
+   cpu-power-widget_capabilities = spawn
    ```
 
 The host hot-reloads the widget when its files change. Check
@@ -90,7 +90,7 @@ With the plugin factory installed (`pikman install otter-plugin-factory`):
 ```bash
 opf build          # syntax-check every .lua file
 opf check          # validate manifest + contract in a sandbox
-opf pack           # → dist/plugins/cpu-wattage/
+opf pack           # → dist/plugins/cpu-power-widget/
 opf check --build  # pack, then check the packed copy
 ```
 

@@ -1,4 +1,4 @@
-name = "cpu-wattage"
+name = "cpu-power-widget"
 version = "0.1.0"
 kind = "widget"
 description = "Live CPU package power draw in watts from the kernel RAPL counters"

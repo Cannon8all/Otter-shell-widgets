@@ -1,4 +1,4 @@
--- cpu-wattage: live CPU package power draw for otter-bar.
+-- cpu-power-widget: live CPU package power draw for otter-bar.
 --
 -- Reads the kernel's RAPL energy counter (powercap sysfs), keeps the
 -- previous sample in widget state, and shows the average draw over the

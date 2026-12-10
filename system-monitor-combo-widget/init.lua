@@ -227,6 +227,32 @@ end
 
 local gib = 1024 * 1024 * 1024
 
+-- The value block shown on hover and in the click popup, one string per
+-- line: usage, load averages, temperature, power, RAM, and swap when the
+-- kernel reports one.
+local function info_lines()
+  local one, five, fifteen = si.load()
+  local t = si.temperature()
+  local m = si.memory()
+  local lines = {
+    string.format("CPU usage: %d%%", cpu_pct),
+    string.format("Load averages: %.2f, %.2f, %.2f", one, five, fifteen),
+    t and string.format("Temperature: %dC", math.floor(t + 0.5))
+      or "Temperature: N/A",
+    watts and string.format("Power: %.2f W (avg over 3.0s)", watts)
+      or "Power: unavailable (no RAPL package counter)",
+    string.format("RAM: %.1f/%.1f GiB (%d%%)",
+                  m.used / gib, m.total / gib, m.percent),
+  }
+  if m.swap_total > 0 then
+    lines[#lines + 1] = string.format("Swap: %.1f/%.1f GiB (%d%%)",
+                                      m.swap_used / gib,
+                                      m.swap_total / gib,
+                                      m.swap_percent)
+  end
+  return lines
+end
+
 return {
   measure = function(max_w, max_h)
     if width > 0 then return width, max_h end
@@ -236,41 +262,17 @@ return {
   draw = draw_combo,
 
   -- The host shows one tooltip record, so all values go into a single
-  -- text block, one value per line: usage, load, temperature, power, RAM.
+  -- text block built by info_lines.
   tooltip = function()
-    local one, five, fifteen = si.load()
-    local t = si.temperature()
-    local m = si.memory()
-    local lines = {
-      string.format("CPU usage: %d%%", cpu_pct),
-      string.format("Load averages: %.2f, %.2f, %.2f", one, five, fifteen),
-      t and string.format("Temperature: %dC", math.floor(t + 0.5))
-        or "Temperature: N/A",
-      watts and string.format("Power: %.2f W (avg over 3.0s)", watts)
-        or "Power: unavailable (no RAPL package counter)",
-      string.format("RAM: %.1f/%.1f GiB (%d%%)",
-                    m.used / gib, m.total / gib, m.percent),
-    }
-    if m.swap_total > 0 then
-      lines[#lines + 1] = string.format("Swap: %.1f/%.1f GiB (%d%%)",
-                                        m.swap_used / gib,
-                                        m.swap_total / gib,
-                                        m.swap_percent)
-    end
-    return { { text = table.concat(lines, "\n") } }
+    return { { text = table.concat(info_lines(), "\n") } }
   end,
 
-  -- Same sensor list as the native cpu_temp click menu.
+  -- The click popup lists the same values as the hover tooltip, one row
+  -- per line, read-only like the native cpu_temp sensor list.
   menu = function()
-    local kinds = { coretemp = "CPU", k10temp = "CPU", gpu = "GPU" }
     local items = {}
-    for _, s in ipairs(si.sensors()) do
-      local line = (kinds[s.type] or s.name or "") ..
-                   (s.celsius and string.format("  %dC", s.celsius) or "  N/A")
+    for _, line in ipairs(info_lines()) do
       items[#items + 1] = { kind = "item", id = "", label = line, enabled = "0" }
-    end
-    if #items == 0 then
-      items[1] = { kind = "item", id = "", label = "No temperature sensors", enabled = "0" }
     end
     return items
   end,

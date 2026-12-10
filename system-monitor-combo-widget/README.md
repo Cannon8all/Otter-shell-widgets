@@ -3,11 +3,11 @@
 One bar slot that shows **CPU usage, CPU temperature, CPU power draw and
 memory usage** together. It is an alternative to listing those readings as
 separate widgets: adding it lets you drop the individual `cpu_load`,
-`cpu_temp` and `memory` entries from the bar layout — and the
-`cpu-power-widget` entry, if you were using one — which frees up slots when
-the bar's widget slots are running out. The CPU watts group covers
-everything `cpu-power-widget` did — the reading, its tooltip line and the
-cache that repaints the last value straight after a bar reload — so that
+`cpu_temp` and `memory` entries, and the `cpu-power-widget` entry if you
+were using one, from the bar layout. That frees up slots when the bar's
+widget slots are running out. The CPU watts group covers everything
+`cpu-power-widget` did, including the reading, its tooltip line and the
+cache that repaints the last value straight after a bar reload, so that
 widget never needs to be installed alongside this one. The native widgets
 themselves stay installed and available; nothing is removed or changed for
 you.

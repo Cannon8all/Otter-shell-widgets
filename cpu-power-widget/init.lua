@@ -21,6 +21,12 @@ local widgets = require("otter.ui.widgets")
 -- Sampling window in milliseconds. Longer = smoother, less jittery watts.
 local SAMPLE_MS = 2000
 
+-- Delay for the one-shot probe that seeds the first reading after a load.
+-- A theme change reloads this module, and waiting a full SAMPLE_MS window
+-- would leave it grey "n/a" for seconds while native widgets repaint at
+-- once; the seed fills icon and value within SEED_MS instead.
+local SEED_MS = 300
+
 -- Optional upper bound for colour scaling, e.g. the CPU's TDP in watts.
 -- nil = keep the neutral icon colour at any draw.
 local MAX_WATTS = nil -- e.g. 105 for a Ryzen 9 5950X
@@ -143,6 +149,7 @@ end
 theme.subscribe(function() host.redraw() end)
 
 sample()
+timer.after(SEED_MS, sample)     -- first reading soon after a (re)load
 timer.every(SAMPLE_MS, sample)
 
 -- ---- drawing ----------------------------------------------------------

@@ -54,6 +54,19 @@ add `plugin:brightness-widget-desktop` to a layout entry in
 enabled by default and the manifest's `brightness` capability is granted by
 default, so no policy edits are needed.
 
+## Troubleshooting
+
+**ddcutil detect works but the bar sees no displays.** otter-bar 0.13.79
+enumerates with `ddcutil detect --brief --maxtries 1`, and ddcutil 2.2.x
+rejects the single-value `--maxtries` flag, exiting 1 with empty output. Run
+`./setup-ddc.sh`, which installs the bundled compat wrapper as
+`/usr/local/bin/ddcutil`, or update otter-shell if your distro ships a build
+with the flag fixed.
+
+**The icon never appears.** The widget measures zero width and hides itself
+until a backlight or a DDC/CI display exists. On a desktop without either,
+that is expected.
+
 ## DDC/CI permissions on desktops
 
 `setup-ddc.sh` is the only machine-level step. The ddcutil udev rule gives

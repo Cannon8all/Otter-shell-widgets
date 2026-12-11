@@ -24,6 +24,18 @@ fi
 sudo udevadm trigger --subsystem-match=i2c-dev
 echo "i2c buses retriggered; DDC/CI displays should now enumerate."
 
+# Enumeration fix: otter-bar 0.13.79 spawns "ddcutil detect --brief
+# --maxtries 1", and ddcutil 2.2.x rejects the single-value flag, so the bar
+# sees zero displays even when the CLI sees them. Install the bundled wrapper
+# as /usr/local/bin/ddcutil, which precedes /usr/bin on the default PATH.
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ ! -e /usr/local/bin/ddcutil ]; then
+  sudo install -m 0755 "$src/ddc-compat-wrapper.sh" /usr/local/bin/ddcutil
+  echo "installed /usr/local/bin/ddcutil compat wrapper"
+else
+  echo "/usr/local/bin/ddcutil already exists, leaving it alone"
+fi
+
 if command -v ddcutil >/dev/null 2>&1; then
   ddcutil detect 2>&1 | head -8
 fi

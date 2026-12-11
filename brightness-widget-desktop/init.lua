@@ -27,8 +27,9 @@ local DEBOUNCE_MS = 50
 -- The native widget's padding is the theme's tiny spacing.
 local function metrics(h) return w.metrics(h, t.spacing.tiny) end
 
--- DDC display entries are a native table; read the level out of whichever
--- field the host fills (brightness, percent, value, level) when we can.
+-- DDC display entries are a native table. Verified shape on otter-shell
+-- 0.13.79 with ddcutil 2.2.7: bus, index and name, with no level field, so
+-- the number below is a best effort for hosts that do expose one.
 local function ddc_level(d)
   if type(d) ~= "table" then return nil end
   for _, k in ipairs({ "brightness", "percent", "value", "level" }) do
@@ -37,10 +38,17 @@ local function ddc_level(d)
   return nil
 end
 
+-- Entries carry names like "ACR:XB271HU:#serial"; "ACR XB271HU" reads better
+-- in a tooltip than the raw colon form.
 local function ddc_label(d, i)
   if type(d) == "table" then
     local name = d.connector or d.name or d.output
-    if name then return tostring(name) end
+    if name then
+      name = tostring(name)
+      local mfg, model = name:match("^([^:]+):([^:]+)")
+      if model then return mfg .. " " .. model end
+      return name
+    end
   end
   return "display " .. i
 end
@@ -111,11 +119,15 @@ local wd = {
     local lvl = level_of(src)
     local okd, displays = pcall(br.ddc_displays)
     local d = (okd and type(displays) == "table" and displays[idx]) or {}
-    local from = src == "backlight" and "backlight"
-                 or ("DDC/CI " .. ddc_label(d, idx))
-    return { { text = "Brightness: "
-               .. (lvl and (math.floor(lvl + 0.5) .. "%") or "N/A")
-               .. "\nvia " .. from } }
+    if src == "backlight" or lvl then
+      return { { text = "Brightness: "
+                 .. (lvl and (math.floor(lvl + 0.5) .. "%") or "N/A")
+                 .. "\nvia " .. (src == "backlight" and "backlight"
+                                or ("DDC/CI " .. ddc_label(d, idx))) } }
+    end
+    -- DDC-only machines: the host lists displays but never reports a level.
+    return { { text = "Brightness: DDC/CI\nvia " .. ddc_label(d, idx)
+               .. ", level not exposed" } }
   end,
 
   -- The bar's slider drives a backlight, so only offer it when one exists.

@@ -15,10 +15,11 @@ usable.
   says so instead of guessing.
 - Scroll up or down changes brightness by 5% per tick, with the same short
   debounce as the stock widget so a fast flick does not jump.
-- On a DDC-only machine a left click switches which monitor the widget
-  drives, cycling through the detected displays. This matters because some
-  monitors ignore brightness writes entirely; the hover names the current
-  target and adds a "click to switch monitor" hint when there is a choice.
+- On a DDC-only machine a left click opens a menu listing the detected
+  monitors, with a radio marker on the one the widget drives; picking an
+  entry switches the target. This matters because some monitors ignore
+  brightness writes entirely. The hover names the current target and adds a
+  "click to choose monitor" hint when there is a choice.
 - When a real backlight exists, a left click opens the bar's brightness
   slider instead.
 

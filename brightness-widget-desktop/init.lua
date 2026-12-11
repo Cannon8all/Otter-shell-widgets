@@ -7,10 +7,11 @@
 -- the selected display from br.ddc_displays(), adjusted with
 -- br.adjust_ddc(index, delta) on a 1-based index. Scroll steps 5% per tick
 -- with the same 50 ms debounce as the native widget. On DDC-only machines a
--- left click cycles the selected display, since some monitors ignore writes
--- and the user needs a way to point the widget at one that responds. The hover
--- text names the level and where it comes from; a left click opens the bar's
--- brightness slider when a backlight exists.
+-- left click opens a menu listing the detected displays with radio markers,
+-- since some monitors ignore writes and the user needs a way to point the
+-- widget at one that responds. The hover text names the level and where it
+-- comes from; a left click opens the bar's brightness slider when a backlight
+-- exists.
 local w = require("otter.ui.widgets")
 local theme = require("otter.theme")
 local host = require("otter.host")
@@ -98,22 +99,10 @@ local wd = {
   end,
 
   -- Scroll within the debounce window is dropped, as the native widget drops
-  -- its rapid repeats. A click cycles the DDC target so the user can point the
-  -- widget at a monitor that actually answers writes; the bar only forwards
-  -- clicks when the widget offers no menu, which is the DDC-only case.
+  -- its rapid repeats. Selection of the DDC target lives in the click menu
+  -- below, since a left click on a widget that exports menu never reaches
+  -- event.
   event = function(kind)
-    if kind == "click" then
-      local src = source()
-      if src == "ddc" then
-        local okd, displays = pcall(br.ddc_displays)
-        local n = (okd and type(displays) == "table") and #displays or 0
-        if n > 1 then
-          target = (target % n) + 1
-          host.redraw()
-        end
-      end
-      return
-    end
     local d = kind == "scroll_up" and STEP
               or (kind == "scroll_down" and -STEP or nil)
     if not d or cooling then return end
@@ -151,15 +140,52 @@ local wd = {
                  .. ", level not exposed" } }
     end
     if src == "ddc" and n > 1 then
-      table.insert(lines, { text = "click to switch monitor" })
+      table.insert(lines, { text = "click to choose monitor" })
     end
     return lines
   end,
 
-  -- The bar's slider drives a backlight, so only offer it when one exists.
+  -- Click menu on DDC-only machines: one radio item per detected display,
+  -- the driven one checked. Built fresh on every open so a hot-plugged
+  -- monitor shows up.
+  menu = function()
+    local src = source()
+    if src ~= "ddc" then return {} end
+    local okd, displays = pcall(br.ddc_displays)
+    if not okd or type(displays) ~= "table" then return {} end
+    local items = {}
+    for i, d in ipairs(displays) do
+      items[#items + 1] = {
+        kind = "item", id = tostring(i), label = ddc_label(d, i),
+        depth = "0", enabled = "1", submenu = "0", selected = "0",
+        open = "0", toggle = "radio", checked = (i == target) and "1" or "0",
+      }
+    end
+    return items
+  end,
+
+  -- Selecting an item points the widget at that display and closes the menu.
+  menu_activate = function(id)
+    local n = tonumber(id)
+    if n then
+      target = n
+      host.redraw()
+    end
+    return { { close = "1" } }
+  end,
+
+  -- Per click: the bar's brightness slider when a backlight exists, the
+  -- monitor menu on DDC-only machines with a choice to make, and nothing
+  -- otherwise.
   opens = function(kind)
-    if kind == "click" and br.get() ~= nil then
-      return { { open = "brightness" } }
+    if kind ~= "click" then return {} end
+    if br.get() ~= nil then return { { open = "brightness" } } end
+    local src = source()
+    if src == "ddc" then
+      local okd, displays = pcall(br.ddc_displays)
+      if okd and type(displays) == "table" and #displays > 1 then
+        return { { open = "menu", anchor = "hit" } }
+      end
     end
     return {}
   end,

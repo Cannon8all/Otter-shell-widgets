@@ -114,8 +114,8 @@ local wd = {
       end
       return
     end
-    local d = kind == "scroll_down" and STEP
-              or (kind == "scroll_up" and -STEP or nil)
+    local d = kind == "scroll_up" and STEP
+              or (kind == "scroll_down" and -STEP or nil)
     if not d or cooling then return end
     local src, idx = source()
     if not src then return end

@@ -1,0 +1,5 @@
+name = "brightness-widget-desktop"
+version = "0.1.0"
+kind = "widget"
+capabilities = ["brightness"]
+description = "Backlight brightness with a DDC/CI fallback for desktop monitors"

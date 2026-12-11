@@ -10,12 +10,10 @@ external monitors, so desktops stay adjustable from the bar.
 
 1. Install `ddcutil` if it is not already present. The widget reads and
    writes monitor brightness through it, and without it DDC/CI monitors
-   never appear:
+   never appear. On PikaOS and other Debian-based systems:
 
    ```sh
-   sudo apt install ddcutil    # Debian and Ubuntu
-   sudo dnf install ddcutil    # Fedora
-   sudo pacman -S ddcutil      # Arch
+   sudo apt install ddcutil
    ```
 
 2. Run the installer from a clone of this repo:

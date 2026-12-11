@@ -73,20 +73,27 @@ local function refresh_level(idx)
   if type(d) ~= "table" or not d.bus then return end
   process.spawn({ "ddcutil", "getvcp", "10", "--bus", tostring(d.bus) },
     function(code, out)
-      if code ~= 0 or type(out) ~= "string" then return end
+      if code ~= 0 or type(out) ~= "string" then
+        -- ddcutil missing, permission denied or a dead bus: say so in the
+        -- plugin log instead of failing silently.
+        log.warn("brightness widget: level read failed",
+                 tostring(code), tostring(out):sub(1, 80))
+        return
+      end
       local v = out:match("current value =%s+(%d+)")
       if v then
-        level_cache[idx] = { value = tonumber(v), at = os.time() }
+        level_cache[idx] = { value = tonumber(v), at = timer.now_ms() }
         log.info("brightness widget: ddc", idx, "level", v)
       end
     end)
+
 end
 
 -- Cached level for a display, or nil when never read or gone stale.
 local function cached_level(idx)
   local c = level_cache[idx]
   if not c then return nil end
-  if os.time() - c.at >= LEVEL_TTL_S then return nil end
+  if timer.now_ms() - c.at >= LEVEL_TTL_S * 1000 then return nil end
   return c.value
 end
 

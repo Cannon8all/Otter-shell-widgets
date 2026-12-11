@@ -41,6 +41,24 @@ usable.
   display port all have to allow DDC/CI, and the system needs a way to talk
   to it (the shell uses ddcutil when it is installed).
 
+## Monitor compatibility
+
+- The widget adapts to whatever the host reports. A display list with no
+  level field yields a tooltip that says so instead of inventing a number;
+  an empty list hides the icon; hot-plug is re-checked on every interaction,
+  so connecting or removing a monitor needs no bar restart.
+- Labels come from the ddcutil model string. Monitors whose name lacks the
+  `manufacturer:model` colon form are shown with their raw name.
+- Monitors that ignore brightness writes cannot be detected from software:
+  the host reports success for them, as on an Acer XB271HU whose firmware
+  drops every VCP 10 set. The click menu is the workaround, pointing the
+  widget at a monitor that responds.
+- When a monitor does not react to scroll, check its own menu for a DDC/CI
+  toggle or a picture feature that owns brightness, try a firmware update,
+  and isolate the layer with `ddcutil setvcp 10 50 --bus N` from a terminal.
+  Writes that genuinely fail, for lack of permission or an offline bus, are
+  logged by the widget and visible in the Settings Plugins page.
+
 ## Install
 
 One command from a clone of the widget repo:

@@ -17,6 +17,7 @@ local theme = require("otter.theme")
 local host = require("otter.host")
 local br = require("otter.desktop.brightness")
 local timer = require("otter.timer")
+local log = require("otter.log")
 
 local bar = require("otter.bar")
 -- Same theme hooks as the stock brightness widget.
@@ -56,12 +57,15 @@ local function ddc_label(d, i)
   return "display " .. i
 end
 
--- Selected DDC display, 1-based. Left clicks cycle it on DDC-only machines.
+-- Selected DDC display, 1-based. The click menu switches it.
 local target = 1
 
 -- The active source: "backlight", "ddc" (index into ddc_displays) or nil.
+-- Every host call is guarded: a throw on one machine must not unload the
+-- plugin, and hosts differ in what they return for a missing backlight.
 local function source()
-  if br.get() ~= nil then return "backlight" end
+  local okg, lvl = pcall(br.get)
+  if okg and lvl ~= nil then return "backlight" end
   local ok, displays = pcall(br.ddc_displays)
   if ok and type(displays) == "table" and #displays > 0 then
     return "ddc", math.min(math.max(target, 1), #displays)
@@ -71,7 +75,10 @@ end
 
 -- Current level, or nil when the source cannot report one.
 local function level_of(src, idx)
-  if src == "backlight" then return br.get() end
+  if src == "backlight" then
+    local okg, lvl = pcall(br.get)
+    if okg then return lvl end
+  end
   local ok, displays = pcall(br.ddc_displays)
   if ok and type(displays) == "table" and displays[idx] then
     return ddc_level(displays[idx])
@@ -110,13 +117,24 @@ local wd = {
     if not src then return end
     cooling = true
     timer.after(DEBOUNCE_MS, function() cooling = false end)
-    local ok
+    local ok, res
     if src == "backlight" then
-      ok = br.adjust(d) ~= nil
+      ok, res = pcall(br.adjust, d)
+      res = ok and res ~= nil
     else
-      ok = br.adjust_ddc(idx, d)
+      ok, res = pcall(br.adjust_ddc, idx, d)
+      res = ok and res
     end
-    if ok then host.redraw() end
+    if res then
+      host.redraw()
+    else
+      -- Surface real write failures in the Settings plugin log. Monitors that
+      -- silently ignore writes still report success, so this catches the other
+      -- half of the failure space: no permission, offline panel, bad bus.
+      log.warn("brightness widget: write failed on",
+               src == "ddc" and ("ddc display " .. idx) or "backlight",
+               tostring(ok), tostring(res))
+    end
   end,
 
   tooltip = function()

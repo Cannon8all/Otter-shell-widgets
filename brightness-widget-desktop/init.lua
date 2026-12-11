@@ -43,8 +43,8 @@ local function ddc_level(d)
   return nil
 end
 
--- Entries carry names like "ACR:XB271HU:#serial"; "ACR XB271HU" reads better
--- in a tooltip than the raw colon form.
+-- Entries carry names like "MFG:MODEL:#serial"; dropping the serial and
+-- turning the colon into a space reads better in a tooltip.
 local function ddc_label(d, i)
   if type(d) == "table" then
     local name = d.connector or d.name or d.output

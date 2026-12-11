@@ -111,10 +111,10 @@ feel coarse on your machine, treat the effective step as double the
 configured 5%.
 
 **The panel never moves even though the write reports success.** Some
-monitors ignore VCP 10 brightness writes at the firmware level; the Acer
-XB271HU over DisplayPort does. It answers reads and advertises the brightness
-feature, yet the value never changes, not even for a write that skips
-verification, so no tooling can force it. Check the monitor's own menu for a
+monitors ignore VCP 10 brightness writes at the firmware level. They answer
+reads and advertise the brightness feature, yet the value never changes, not
+even for a write that skips verification, so no tooling can force it. Check
+the monitor's own menu for a
 DDC/CI toggle or a picture feature that takes over brightness, or try a
 firmware update. Otherwise drive that monitor from its buttons and let the
 widget handle the ones that respond. Use the click menu to point the widget

@@ -38,6 +38,27 @@ usable.
 
 ## Install
 
-Copy the folder into `~/.local/share/otter-shell/plugins/`, then add
-`plugin:brightness-widget-desktop` to a layout entry in
-`~/.config/otter-shell/otter-bar.conf` and restart the bar.
+One command from a clone of the widget repo:
+
+```sh
+./install.sh --layout --with-ddc
+```
+
+That copies the plugin into `~/.local/share/otter-shell/plugins/`, adds it to
+`layout_left` if it is not in the bar config yet, and runs the one-time DDC
+setup below. Restart the bar, or use Reload on the Settings Plugins page.
+
+Prefer to do it by hand? Copy the folder into `~/.local/share/otter-shell/plugins/`,
+add `plugin:brightness-widget-desktop` to a layout entry in
+`~/.config/otter-shell/otter-bar.conf`, and restart the bar. Plugins are
+enabled by default and the manifest's `brightness` capability is granted by
+default, so no policy edits are needed.
+
+## DDC/CI permissions on desktops
+
+`setup-ddc.sh` is the only machine-level step. The ddcutil udev rule gives
+`/dev/i2c-*` to `root:i2c`, which silently empties the display list for
+ordinary users. The script writes a udev rule handing the buses to the video
+group, the same pattern the stock brightness rule uses for backlights, reloads
+udev and retriggers the buses. It asks for sudo once and prints `ddcutil
+detect` afterwards so you can see the monitors appear.

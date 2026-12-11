@@ -8,7 +8,17 @@ external monitors, so desktops stay adjustable from the bar.
 
 ## Quick start
 
-1. Run the installer from a clone of this repo:
+1. Install `ddcutil` if it is not already present. The widget reads and
+   writes monitor brightness through it, and without it DDC/CI monitors
+   never appear:
+
+   ```sh
+   sudo apt install ddcutil    # Debian and Ubuntu
+   sudo dnf install ddcutil    # Fedora
+   sudo pacman -S ddcutil      # Arch
+   ```
+
+2. Run the installer from a clone of this repo:
 
    ```sh
    ./install.sh --layout --with-ddc
@@ -17,9 +27,9 @@ external monitors, so desktops stay adjustable from the bar.
    It copies the plugin into place, adds it to the bar layout and runs the
    one-time DDC/CI setup. It asks for your sudo password once.
 
-2. Restart the bar, or use Reload on the Settings Plugins page.
+3. Restart the bar, or use Reload on the Settings Plugins page.
 
-3. Scroll on the sun icon in the bar to change brightness. Hover it to see
+4. Scroll on the sun icon in the bar to change brightness. Hover it to see
    the current level and which monitor it controls.
 
 If the icon appears, you are done. If not, jump to
@@ -29,7 +39,8 @@ If the icon appears, you are done. If not, jump to
 
 ### Option A: the installer script (recommended)
 
-`./install.sh --layout --with-ddc` does three things:
+`./install.sh --layout --with-ddc` needs `ddcutil` already installed (step 1
+of the quick start) and then does three things:
 
 - Copies the plugin folder into `~/.local/share/otter-shell/plugins/`.
 - Adds `plugin:brightness-widget-desktop` to `layout_left` in
@@ -40,11 +51,16 @@ Restart the bar afterwards, or use Reload on the Settings Plugins page.
 
 ### Option B: by hand
 
-1. Copy this folder into `~/.local/share/otter-shell/plugins/`.
-2. Open `~/.config/otter-shell/otter-bar.conf` and add
+1. Install `ddcutil` with your distro's package manager, as in the quick
+   start above.
+2. Copy this folder into `~/.local/share/otter-shell/plugins/`.
+3. Open `~/.config/otter-shell/otter-bar.conf` and add
    `plugin:brightness-widget-desktop` to whichever layout entry you want it
    in, for example `layout_left = "plugin:brightness-widget-desktop,..."`.
-3. Restart the bar, or use Reload on the Settings Plugins page.
+4. Run `./setup-ddc.sh` once, or do its two steps by hand: a udev rule
+   handing `/dev/i2c-*` to the `video` group, and the compat wrapper from
+   Troubleshooting if your ddcutil is 2.2.x.
+5. Restart the bar, or use Reload on the Settings Plugins page.
 
 No policy edits are needed. Plugins are enabled by default, and the
 `brightness` and `spawn` capabilities in the manifest are granted by default.

@@ -1,126 +1,140 @@
-# Brightness widget (desktop)
+# Brightness widget for desktop monitors
 
 A bar widget that shows and adjusts screen brightness on machines without a
 panel backlight, such as a desktop driving external monitors. The stock
-brightness widget reads the sysfs backlight and hides itself entirely when
-there is none; this one falls back to DDC/CI so external monitors stay
-usable.
+brightness widget reads the sysfs backlight and hides itself when there is
+none; this one falls back to DDC/CI, the control channel built into most
+external monitors, so desktops stay adjustable from the bar.
 
-## What you see
+## Quick start
 
-- A sun icon in the bar, with the theme's brightness colours. No room is
-  taken at all when the machine has neither a backlight nor a DDC/CI display.
-- Hover shows the level and its source: for example `Brightness: 62%` with
-  `via DDC/CI DP-1` or `via backlight`. On DDC/CI monitors the level is read
-  from the panel itself and cached for a few seconds, so the number is the
-  panel's real value rather than the delta that was requested. With neither
-  source available it says so instead of guessing.
-- Scroll up or down changes brightness by 5% per tick, with the same short
-  debounce as the stock widget so a fast flick does not jump.
-- On a DDC-only machine a left click opens a menu listing the detected
-  monitors, with a radio marker on the one the widget drives; picking an
-  entry switches the target. This matters because some monitors ignore
-  brightness writes entirely. The hover names the current target and adds a
-  "click to choose monitor" hint when there is a choice.
-- When a real backlight exists, a left click opens the bar's brightness
-  slider instead.
+1. Run the installer from a clone of this repo:
 
-## How it picks a source
+   ```sh
+   ./install.sh --layout --with-ddc
+   ```
 
-- The backlight first, when one exists, exactly like the stock widget.
-- Otherwise the selected DDC/CI display, adjusted through the DDC/CI path.
-  The selection starts at the first display reported, and a left click opens
-  the monitor menu when several are present.
-- Sources are re-checked on every interaction, so plugging a monitor in or
-  out needs no bar restart.
+   It copies the plugin into place, adds it to the bar layout and runs the
+   one-time DDC/CI setup. It asks for your sudo password once.
+
+2. Restart the bar, or use Reload on the Settings Plugins page.
+
+3. Scroll on the sun icon in the bar to change brightness. Hover it to see
+   the current level and which monitor it controls.
+
+If the icon appears, you are done. If not, jump to
+[Troubleshooting](#troubleshooting).
+
+## Install in detail
+
+### Option A: the installer script (recommended)
+
+`./install.sh --layout --with-ddc` does three things:
+
+- Copies the plugin folder into `~/.local/share/otter-shell/plugins/`.
+- Adds `plugin:brightness-widget-desktop` to `layout_left` in
+  `~/.config/otter-shell/otter-bar.conf` if it is not there yet.
+- Runs `./setup-ddc.sh`, the one-time machine setup described below.
+
+Restart the bar afterwards, or use Reload on the Settings Plugins page.
+
+### Option B: by hand
+
+1. Copy this folder into `~/.local/share/otter-shell/plugins/`.
+2. Open `~/.config/otter-shell/otter-bar.conf` and add
+   `plugin:brightness-widget-desktop` to whichever layout entry you want it
+   in, for example `layout_left = "plugin:brightness-widget-desktop,..."`.
+3. Restart the bar, or use Reload on the Settings Plugins page.
+
+No policy edits are needed. Plugins are enabled by default, and the
+`brightness` and `spawn` capabilities in the manifest are granted by default.
+
+### The one-time DDC/CI setup
+
+Run `./setup-ddc.sh` once per machine if you drive monitors over DDC/CI. It
+asks for sudo once and does two things:
+
+- Writes a udev rule that hands the `/dev/i2c-*` buses to the `video` group.
+  The stock ddcutil rule gives them to `root:i2c`, which silently empties the
+  display list for ordinary users.
+- Installs a small compatibility wrapper as `/usr/local/bin/ddcutil` when a
+  newer one is missing, working around a flag bug in ddcutil 2.2.x (see
+  Troubleshooting).
+
+It prints `ddcutil detect` at the end so you can see your monitors appear.
+
+## Using the widget
+
+- **Hover** the icon to see the current level and its source, for example
+  `Brightness: 62%` with `via DDC/CI DP-1` or `via backlight`. On DDC/CI
+  monitors the level is read from the panel itself and cached for a few
+  seconds, so the number is the panel's real value. With no source available
+  the tooltip says so instead of guessing.
+- **Scroll up or down** to change brightness by 5% per tick. A short debounce
+  keeps a fast flick from jumping several ticks at once.
+- **Left click** opens a menu listing the detected monitors, with a radio
+  marker on the one the widget drives. Pick an entry to switch the target.
+  This matters because some monitors ignore brightness writes entirely. The
+  hover adds a "click to choose monitor" hint when there is a choice.
+- **Left click on a laptop or any machine with a real backlight** opens the
+  bar's brightness slider instead, exactly like the stock widget.
+- **Hot-plug works.** Sources are re-checked on every interaction, so
+  connecting or removing a monitor needs no bar restart.
 
 ## Requirements
 
-- The `brightness` capability, granted in the manifest. Reads need nothing
-  beyond it; changes go through the same backlight or DDC/CI paths the stock
-  widget and the bar slider use.
-- The `spawn` capability, also granted, used only to run `ddcutil getvcp`
-  for the hover level readback described below. It launches nothing else,
-  and nothing is spawned on a timer.
-- DDC/CI support on the machine itself: the monitor, the cable and the
-  display port all have to allow DDC/CI, and the system needs a way to talk
-  to it (the shell uses ddcutil when it is installed).
-
-## Monitor compatibility
-
-- The widget adapts to whatever the host reports. The host's DDC path is
-  write-only, so the hover level comes from a cached `ddcutil getvcp` read of
-  the panel, refreshed on hover, selection and after each write. When that
-  read cannot happen, for example without ddcutil, the tooltip says the level
-  is not exposed instead of inventing a number. An empty list hides the icon,
-  and hot-plug is re-checked on every interaction, so connecting or removing
-  a monitor needs no bar restart.
-- Labels come from the ddcutil model string. Monitors whose name lacks the
-  `manufacturer:model` colon form are shown with their raw name.
-- Monitors that ignore brightness writes cannot be detected from software:
-  the host reports success for them, as on an Acer XB271HU whose firmware
-  drops every VCP 10 set. The click menu is the workaround, pointing the
-  widget at a monitor that responds.
-- When a monitor does not react to scroll, check its own menu for a DDC/CI
-  toggle or a picture feature that owns brightness, try a firmware update,
-  and isolate the layer with `ddcutil setvcp 10 50 --bus N` from a terminal.
-  Writes that genuinely fail, for lack of permission or an offline bus, are
-  logged by the widget and visible in the Settings Plugins page.
-
-## Install
-
-One command from a clone of the widget repo:
-
-```sh
-./install.sh --layout --with-ddc
-```
-
-That copies the plugin into `~/.local/share/otter-shell/plugins/`, adds it to
-`layout_left` if it is not in the bar config yet, and runs the one-time DDC
-setup below. Restart the bar, or use Reload on the Settings Plugins page.
-
-Prefer to do it by hand? Copy the folder into `~/.local/share/otter-shell/plugins/`,
-add `plugin:brightness-widget-desktop` to a layout entry in
-`~/.config/otter-shell/otter-bar.conf`, and restart the bar. Plugins are
-enabled by default and the manifest's `brightness` and `spawn` capabilities
-are granted by default, so no policy edits are needed.
+- otter-shell with Lua widget support.
+- For external monitors: DDC/CI enabled on the monitor, the cable and the
+  display port, plus `ddcutil` installed on the system.
+- Nothing else. No backlight is needed, and that is the whole point.
 
 ## Troubleshooting
 
-**ddcutil detect works but the bar sees no displays.** otter-bar 0.13.79
+**The icon never appears.** The widget hides itself until a backlight or a
+DDC/CI display exists. On a desktop without either, that is expected. If you
+expect a monitor to show up, run `ddcutil detect` in a terminal: if it lists
+your monitors but the bar sees none, use the setup script or the wrapper fix
+below.
+
+**`ddcutil detect` works but the bar sees no displays.** otter-bar 0.13.79
 enumerates with `ddcutil detect --brief --maxtries 1`, and ddcutil 2.2.x
 rejects the single-value `--maxtries` flag, exiting 1 with empty output. Run
 `./setup-ddc.sh`, which installs the bundled compat wrapper as
 `/usr/local/bin/ddcutil`, or update otter-shell if your distro ships a build
 with the flag fixed.
 
-**The icon never appears.** The widget measures zero width and hides itself
-until a backlight or a DDC/CI display exists. On a desktop without either,
-that is expected.
-
-**A scroll tick can move about twice as much as it should.** In live testing
-on otter-bar 0.13.79 with ddcutil 2.2.7, one `adjust_ddc` call with a delta of
--15 moved the panel by -30: the write path applied the delta twice, most
-likely a retry loop that recomputes from the current value after the first
-write. If ticks feel coarse on your machine, treat the effective step as
-double the configured 5%.
+**A scroll tick moves about twice as much as it should.** In live testing on
+otter-bar 0.13.79 with ddcutil 2.2.7, one write with a delta of -15 moved the
+panel by -30: the write path applied the delta twice, most likely a retry
+loop that recomputes from the current value after the first write. If ticks
+feel coarse on your machine, treat the effective step as double the
+configured 5%.
 
 **The panel never moves even though the write reports success.** Some
 monitors ignore VCP 10 brightness writes at the firmware level; the Acer
-XB271HU over DisplayPort does. It answers reads, advertises feature 0x10
-and the VCP Set opcode, yet the value never changes, not even for a write
-that skips verification, so no tooling or wrapper can force it. Check the
-monitor's own menu for a DDC/CI toggle or a picture feature that takes
-over brightness, or try a firmware update; otherwise drive that monitor
-from its buttons and let the widget handle the ones that respond. The host
-still returns success for ignored writes, so this is a monitor limitation
-rather than anything the widget can fix.
+XB271HU over DisplayPort does. It answers reads and advertises the brightness
+feature, yet the value never changes, not even for a write that skips
+verification, so no tooling can force it. Check the monitor's own menu for a
+DDC/CI toggle or a picture feature that takes over brightness, or try a
+firmware update. Otherwise drive that monitor from its buttons and let the
+widget handle the ones that respond. Use the click menu to point the widget
+at a responsive monitor.
 
-## DDC/CI permissions on desktops
+**The tooltip says the level is not exposed.** The read of the panel's own
+value failed, usually because ddcutil is missing or the bus is offline. The
+widget still adjusts brightness; only the displayed number is missing.
 
-`setup-ddc.sh` is the only machine-level step. The ddcutil udev rule gives
-`/dev/i2c-*` to `root:i2c`, which silently empties the display list for
-ordinary users. The script writes a udev rule handing the buses to the video
-group, the same pattern the stock brightness rule uses for backlights, reloads
-udev and retriggers the buses. It asks for sudo once and prints `ddcutil
-detect` afterwards so you can see the monitors appear.
+**Where to look when something fails.** Writes that genuinely fail, for lack
+of permission or a dead bus, are logged by the widget. Open Settings, the
+Plugins page, and read the recent log lines for
+`brightness-widget-desktop`.
+
+## Monitor compatibility notes
+
+- The widget adapts to whatever the host reports. An empty display list hides
+  the icon; a display with no readable level yields the "not exposed" tooltip
+  instead of an invented number.
+- Labels come from the ddcutil model string. Monitors whose name lacks the
+  `manufacturer:model` colon form are shown with their raw name.
+- Monitors that ignore brightness writes cannot be detected from software:
+  the host reports success for them. The click menu is the workaround.

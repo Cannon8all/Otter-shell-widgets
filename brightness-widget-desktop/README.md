@@ -80,10 +80,15 @@ write. If ticks feel coarse on your machine, treat the effective step as
 double the configured 5%.
 
 **The panel never moves even though the write reports success.** Some
-monitors ignore VCP 10 brightness writes at the hardware level; the Acer
-XB271HU over DisplayPort does, and even a bare `ddcutil setvcp` fails
-verification against it. The host still returns success, so this is a
-monitor limitation rather than anything the widget can fix.
+monitors ignore VCP 10 brightness writes at the firmware level; the Acer
+XB271HU over DisplayPort does. It answers reads, advertises feature 0x10
+and the VCP Set opcode, yet the value never changes, not even for a write
+that skips verification, so no tooling or wrapper can force it. Check the
+monitor's own menu for a DDC/CI toggle or a picture feature that takes
+over brightness, or try a firmware update; otherwise drive that monitor
+from its buttons and let the widget handle the ones that respond. The host
+still returns success for ignored writes, so this is a monitor limitation
+rather than anything the widget can fix.
 
 ## DDC/CI permissions on desktops
 

@@ -15,15 +15,19 @@ usable.
   says so instead of guessing.
 - Scroll up or down changes brightness by 5% per tick, with the same short
   debounce as the stock widget so a fast flick does not jump.
-- A left click opens the bar's brightness slider, but only when a real
-  backlight exists; on a DDC-only machine the slider would do nothing, so
-  the click is ignored.
+- On a DDC-only machine a left click switches which monitor the widget
+  drives, cycling through the detected displays. This matters because some
+  monitors ignore brightness writes entirely; the hover names the current
+  target and adds a "click to switch monitor" hint when there is a choice.
+- When a real backlight exists, a left click opens the bar's brightness
+  slider instead.
 
 ## How it picks a source
 
 - The backlight first, when one exists, exactly like the stock widget.
-- Otherwise the first DDC/CI display the system reports, adjusted through
-  the DDC/CI path. With several monitors it drives the first one reported.
+- Otherwise the selected DDC/CI display, adjusted through the DDC/CI path.
+  The selection starts at the first display reported, and a left click
+  cycles it when several are present.
 - Sources are re-checked on every interaction, so plugging a monitor in or
   out needs no bar restart.
 

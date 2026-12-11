@@ -4,11 +4,13 @@
 -- so external-monitor brightness is still readable and scroll-adjustable.
 --
 -- Source choice: the backlight when one exists (br.get() non-nil), otherwise
--- the first display from br.ddc_displays(), adjusted with br.adjust_ddc(index,
--- delta) on a 1-based index. Scroll steps 5% per tick with the same 50 ms
--- debounce as the native widget. The hover text names the level and where it
--- comes from; a left click opens the bar's brightness slider when a backlight
--- exists, and does nothing on DDC-only machines.
+-- the selected display from br.ddc_displays(), adjusted with
+-- br.adjust_ddc(index, delta) on a 1-based index. Scroll steps 5% per tick
+-- with the same 50 ms debounce as the native widget. On DDC-only machines a
+-- left click cycles the selected display, since some monitors ignore writes
+-- and the user needs a way to point the widget at one that responds. The hover
+-- text names the level and where it comes from; a left click opens the bar's
+-- brightness slider when a backlight exists.
 local w = require("otter.ui.widgets")
 local theme = require("otter.theme")
 local host = require("otter.host")
@@ -53,22 +55,25 @@ local function ddc_label(d, i)
   return "display " .. i
 end
 
+-- Selected DDC display, 1-based. Left clicks cycle it on DDC-only machines.
+local target = 1
+
 -- The active source: "backlight", "ddc" (index into ddc_displays) or nil.
 local function source()
   if br.get() ~= nil then return "backlight" end
   local ok, displays = pcall(br.ddc_displays)
   if ok and type(displays) == "table" and #displays > 0 then
-    return "ddc", 1
+    return "ddc", math.min(math.max(target, 1), #displays)
   end
   return nil
 end
 
 -- Current level, or nil when the source cannot report one.
-local function level_of(src)
+local function level_of(src, idx)
   if src == "backlight" then return br.get() end
   local ok, displays = pcall(br.ddc_displays)
-  if ok and type(displays) == "table" and displays[1] then
-    return ddc_level(displays[1])
+  if ok and type(displays) == "table" and displays[idx] then
+    return ddc_level(displays[idx])
   end
   return nil
 end
@@ -93,8 +98,22 @@ local wd = {
   end,
 
   -- Scroll within the debounce window is dropped, as the native widget drops
-  -- its rapid repeats.
+  -- its rapid repeats. A click cycles the DDC target so the user can point the
+  -- widget at a monitor that actually answers writes; the bar only forwards
+  -- clicks when the widget offers no menu, which is the DDC-only case.
   event = function(kind)
+    if kind == "click" then
+      local src = source()
+      if src == "ddc" then
+        local okd, displays = pcall(br.ddc_displays)
+        local n = (okd and type(displays) == "table") and #displays or 0
+        if n > 1 then
+          target = (target % n) + 1
+          host.redraw()
+        end
+      end
+      return
+    end
     local d = kind == "scroll_down" and STEP
               or (kind == "scroll_up" and -STEP or nil)
     if not d or cooling then return end
@@ -116,18 +135,25 @@ local wd = {
     if not src then
       return { { text = "Brightness: unavailable\n(no backlight, no DDC displays)" } }
     end
-    local lvl = level_of(src)
+    local lvl = level_of(src, idx)
     local okd, displays = pcall(br.ddc_displays)
     local d = (okd and type(displays) == "table" and displays[idx]) or {}
+    local n = (okd and type(displays) == "table") and #displays or 0
+    local lines
     if src == "backlight" or lvl then
-      return { { text = "Brightness: "
-                 .. (lvl and (math.floor(lvl + 0.5) .. "%") or "N/A")
-                 .. "\nvia " .. (src == "backlight" and "backlight"
-                                or ("DDC/CI " .. ddc_label(d, idx))) } }
+      lines = { { text = "Brightness: "
+                  .. (lvl and (math.floor(lvl + 0.5) .. "%") or "N/A")
+                  .. "\nvia " .. (src == "backlight" and "backlight"
+                                 or ("DDC/CI " .. ddc_label(d, idx))) } }
+    else
+      -- DDC-only machines: the host lists displays but never reports a level.
+      lines = { { text = "Brightness: DDC/CI\nvia " .. ddc_label(d, idx)
+                 .. ", level not exposed" } }
     end
-    -- DDC-only machines: the host lists displays but never reports a level.
-    return { { text = "Brightness: DDC/CI\nvia " .. ddc_label(d, idx)
-               .. ", level not exposed" } }
+    if src == "ddc" and n > 1 then
+      table.insert(lines, { text = "click to switch monitor" })
+    end
+    return lines
   end,
 
   -- The bar's slider drives a backlight, so only offer it when one exists.

@@ -18,6 +18,7 @@ local host = require("otter.host")
 local br = require("otter.desktop.brightness")
 local timer = require("otter.timer")
 local log = require("otter.log")
+local process = require("otter.process")
 
 local bar = require("otter.bar")
 -- Same theme hooks as the stock brightness widget.
@@ -55,6 +56,38 @@ local function ddc_label(d, i)
     end
   end
   return "display " .. i
+end
+
+-- The host's DDC path is write-only: get() reads backlights and the
+-- ddc_displays entries carry no level. Read the panel's own VCP 10 value
+-- through ddcutil instead, cached so hover costs a process only when the
+-- cached value goes stale. Reads are one-shot, never a poll: an idle widget
+-- spawns nothing.
+local LEVEL_TTL_S = 10
+local level_cache = {}
+
+local function refresh_level(idx)
+  local okd, displays = pcall(br.ddc_displays)
+  if not okd or type(displays) ~= "table" then return end
+  local d = displays[idx]
+  if type(d) ~= "table" or not d.bus then return end
+  process.spawn({ "ddcutil", "getvcp", "10", "--bus", tostring(d.bus) },
+    function(code, out)
+      if code ~= 0 or type(out) ~= "string" then return end
+      local v = out:match("current value =%s+(%d+)")
+      if v then
+        level_cache[idx] = { value = tonumber(v), at = os.time() }
+        log.info("brightness widget: ddc", idx, "level", v)
+      end
+    end)
+end
+
+-- Cached level for a display, or nil when never read or gone stale.
+local function cached_level(idx)
+  local c = level_cache[idx]
+  if not c then return nil end
+  if os.time() - c.at >= LEVEL_TTL_S then return nil end
+  return c.value
 end
 
 -- Selected DDC display, 1-based. The click menu switches it.
@@ -127,6 +160,10 @@ local wd = {
     end
     if res then
       host.redraw()
+      -- Read the panel back so the tooltip shows the applied truth, not the
+      -- delta we asked for. Panels with laggy readback apply the delta twice;
+      -- the readback is what the tooltip ends up showing.
+      if src == "ddc" then refresh_level(idx) end
     else
       -- Surface real write failures in the Settings plugin log. Monitors that
       -- silently ignore writes still report success, so this catches the other
@@ -143,6 +180,12 @@ local wd = {
       return { { text = "Brightness: unavailable\n(no backlight, no DDC displays)" } }
     end
     local lvl = level_of(src, idx)
+    if src == "ddc" then
+      -- Host exposes no DDC level; use the cached ddcutil read and kick a
+      -- fresh one when the cache went stale, so the next hover shows it.
+      lvl = lvl or cached_level(idx)
+      if not lvl then refresh_level(idx) end
+    end
     local okd, displays = pcall(br.ddc_displays)
     local d = (okd and type(displays) == "table" and displays[idx]) or {}
     local n = (okd and type(displays) == "table") and #displays or 0
@@ -189,6 +232,7 @@ local wd = {
     if n then
       target = n
       host.redraw()
+      refresh_level(n)
     end
     return { { close = "1" } }
   end,
@@ -209,5 +253,12 @@ local wd = {
     return {}
   end,
 }
+
+-- One read shortly after load so the first hover already shows a level.
+-- Single shot; later reads happen on hover, selection and writes only.
+timer.after(1500, function()
+  local src, idx = source()
+  if src == "ddc" then refresh_level(idx) end
+end)
 
 return wd

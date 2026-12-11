@@ -1,5 +1,5 @@
 name = "brightness-widget-desktop"
-version = "0.1.0"
+version = "0.2.0"
 kind = "widget"
-capabilities = ["brightness"]
+capabilities = ["brightness", "spawn"]
 description = "Backlight brightness with a DDC/CI fallback for desktop monitors"

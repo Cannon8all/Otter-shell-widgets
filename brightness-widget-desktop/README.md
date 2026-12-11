@@ -11,8 +11,10 @@ usable.
 - A sun icon in the bar, with the theme's brightness colours. No room is
   taken at all when the machine has neither a backlight nor a DDC/CI display.
 - Hover shows the level and its source: for example `Brightness: 62%` with
-  `via DDC/CI DP-1` or `via backlight`. With neither source available it
-  says so instead of guessing.
+  `via DDC/CI DP-1` or `via backlight`. On DDC/CI monitors the level is read
+  from the panel itself and cached for a few seconds, so the number is the
+  panel's real value rather than the delta that was requested. With neither
+  source available it says so instead of guessing.
 - Scroll up or down changes brightness by 5% per tick, with the same short
   debounce as the stock widget so a fast flick does not jump.
 - On a DDC-only machine a left click opens a menu listing the detected
@@ -27,8 +29,8 @@ usable.
 
 - The backlight first, when one exists, exactly like the stock widget.
 - Otherwise the selected DDC/CI display, adjusted through the DDC/CI path.
-  The selection starts at the first display reported, and a left click
-  cycles it when several are present.
+  The selection starts at the first display reported, and a left click opens
+  the monitor menu when several are present.
 - Sources are re-checked on every interaction, so plugging a monitor in or
   out needs no bar restart.
 
@@ -37,16 +39,22 @@ usable.
 - The `brightness` capability, granted in the manifest. Reads need nothing
   beyond it; changes go through the same backlight or DDC/CI paths the stock
   widget and the bar slider use.
+- The `spawn` capability, also granted, used only to run `ddcutil getvcp`
+  for the hover level readback described below. It launches nothing else,
+  and nothing is spawned on a timer.
 - DDC/CI support on the machine itself: the monitor, the cable and the
   display port all have to allow DDC/CI, and the system needs a way to talk
   to it (the shell uses ddcutil when it is installed).
 
 ## Monitor compatibility
 
-- The widget adapts to whatever the host reports. A display list with no
-  level field yields a tooltip that says so instead of inventing a number;
-  an empty list hides the icon; hot-plug is re-checked on every interaction,
-  so connecting or removing a monitor needs no bar restart.
+- The widget adapts to whatever the host reports. The host's DDC path is
+  write-only, so the hover level comes from a cached `ddcutil getvcp` read of
+  the panel, refreshed on hover, selection and after each write. When that
+  read cannot happen, for example without ddcutil, the tooltip says the level
+  is not exposed instead of inventing a number. An empty list hides the icon,
+  and hot-plug is re-checked on every interaction, so connecting or removing
+  a monitor needs no bar restart.
 - Labels come from the ddcutil model string. Monitors whose name lacks the
   `manufacturer:model` colon form are shown with their raw name.
 - Monitors that ignore brightness writes cannot be detected from software:
@@ -74,8 +82,8 @@ setup below. Restart the bar, or use Reload on the Settings Plugins page.
 Prefer to do it by hand? Copy the folder into `~/.local/share/otter-shell/plugins/`,
 add `plugin:brightness-widget-desktop` to a layout entry in
 `~/.config/otter-shell/otter-bar.conf`, and restart the bar. Plugins are
-enabled by default and the manifest's `brightness` capability is granted by
-default, so no policy edits are needed.
+enabled by default and the manifest's `brightness` and `spawn` capabilities
+are granted by default, so no policy edits are needed.
 
 ## Troubleshooting
 

@@ -128,21 +128,22 @@ local wd = {
     local okd, displays = pcall(br.ddc_displays)
     local d = (okd and type(displays) == "table" and displays[idx]) or {}
     local n = (okd and type(displays) == "table") and #displays or 0
-    local lines
+    -- The host shows one tooltip record, so every line joins into one text.
+    local text
     if src == "backlight" or lvl then
-      lines = { { text = "Brightness: "
-                  .. (lvl and (math.floor(lvl + 0.5) .. "%") or "N/A")
-                  .. "\nvia " .. (src == "backlight" and "backlight"
-                                 or ("DDC/CI " .. ddc_label(d, idx))) } }
+      text = "Brightness: "
+          .. (lvl and (math.floor(lvl + 0.5) .. "%") or "N/A")
+          .. "\nvia " .. (src == "backlight" and "backlight"
+                         or ("DDC/CI " .. ddc_label(d, idx)))
     else
       -- DDC-only machines: the host lists displays but never reports a level.
-      lines = { { text = "Brightness: DDC/CI\nvia " .. ddc_label(d, idx)
-                 .. ", level not exposed" } }
+      text = "Brightness: DDC/CI\nvia " .. ddc_label(d, idx)
+          .. ", level not exposed"
     end
     if src == "ddc" and n > 1 then
-      table.insert(lines, { text = "click to choose monitor" })
+      text = text .. "\nclick to choose monitor"
     end
-    return lines
+    return { { text = text } }
   end,
 
   -- Click menu on DDC-only machines: one radio item per detected display,

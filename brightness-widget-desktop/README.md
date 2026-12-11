@@ -67,6 +67,19 @@ with the flag fixed.
 until a backlight or a DDC/CI display exists. On a desktop without either,
 that is expected.
 
+**A scroll tick can move about twice as much as it should.** In live testing
+on otter-bar 0.13.79 with ddcutil 2.2.7, one `adjust_ddc` call with a delta of
+-15 moved the panel by -30: the write path applied the delta twice, most
+likely a retry loop that recomputes from the current value after the first
+write. If ticks feel coarse on your machine, treat the effective step as
+double the configured 5%.
+
+**The panel never moves even though the write reports success.** Some
+monitors ignore VCP 10 brightness writes at the hardware level; the Acer
+XB271HU over DisplayPort does, and even a bare `ddcutil setvcp` fails
+verification against it. The host still returns success, so this is a
+monitor limitation rather than anything the widget can fix.
+
 ## DDC/CI permissions on desktops
 
 `setup-ddc.sh` is the only machine-level step. The ddcutil udev rule gives

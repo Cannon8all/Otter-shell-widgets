@@ -15,19 +15,42 @@ local timer = require("otter.timer")
 local theme = require("otter.theme")
 local process = require("otter.process")
 local si = require("otter.desktop.sysinfo")
+local log = require("otter.log")
 
 -- Bar config for the three native views, re-read on bar reload.
 local cc = bar.config("cpu_load")
 local ct = bar.config("cpu_temp")
 local cm = bar.config("memory")
 
-local function read_cpu() return math.floor(si.cpu() + 0.5) end
-local function read_temp() local t = si.temperature(); return t and math.floor(t + 0.5) end
-local function read_mem() return math.floor(si.memory().percent + 0.5) end
+-- Every sysinfo read is guarded: a raise there (a /proc read failing under
+-- heavy load, a watchdog timeout on a busy delivery batch) would unload the
+-- whole widget, and the host keeps a failed plugin gone until Reload. Under
+-- load the read fails, the caller keeps the last known value, and the widget
+-- survives. The same applies to the tooltip and menu payloads.
 
-local cpu_pct = read_cpu()
+local function read_cpu()
+  local ok, v = pcall(si.cpu)
+  if ok and type(v) == "number" then return math.floor(v + 0.5) end
+  return nil
+end
+
+local function read_temp()
+  local ok, t = pcall(si.temperature)
+  if ok and t then return math.floor(t + 0.5) end
+  return nil
+end
+
+local function read_mem()
+  local ok, m = pcall(si.memory)
+  if ok and type(m) == "table" and type(m.percent) == "number" then
+    return math.floor(m.percent + 0.5)
+  end
+  return nil
+end
+
+local cpu_pct = read_cpu() or 0
 local celsius = read_temp()
-local mem_pct = read_mem()
+local mem_pct = read_mem() or 0
 
 -- ---- CPU power (RAPL) --------------------------------------------------
 -- Same counter and probe as cpu-power-widget: average package draw over
@@ -151,14 +174,23 @@ sample_power()
 timer.after(300, sample_power)     -- first reading soon after a (re)load
 
 -- Poll at the native widgets' cadence; redraw only when a value changes.
+-- A failed read leaves the previous value on screen instead of raising.
+-- The whole body is guarded so no transient failure can unload the widget.
 timer.every(3000, function()
-  local p, n, m = read_cpu(), read_temp(), read_mem()
-  local changed = false
-  if p ~= cpu_pct then cpu_pct = p; changed = true end
-  if n ~= celsius then celsius = n; changed = true end
-  if m ~= mem_pct then mem_pct = m; changed = true end
-  if changed then host.redraw() end
-  sample_power()
+  local ok = pcall(function()
+    local changed = false
+    local p = read_cpu()
+    if p and p ~= cpu_pct then cpu_pct = p; changed = true end
+    local n = read_temp()
+    if n and n ~= celsius then celsius = n; changed = true end
+    local m = read_mem()
+    if m and m ~= mem_pct then mem_pct = m; changed = true end
+    if changed then host.redraw() end
+    sample_power()
+  end)
+  if not ok then
+    log.warn("system-monitor-combo: poll failed, keeping last values")
+  end
 end)
 
 -- The power group is coloured from the theme: repaint when it changes.
@@ -231,12 +263,20 @@ local gib = 1024 * 1024 * 1024
 -- line: usage, load averages, temperature, power, RAM, and swap when the
 -- kernel reports one.
 local function info_lines()
-  local one, five, fifteen = si.load()
-  local t = si.temperature()
-  local m = si.memory()
+  -- Same guard discipline as the poll: a raise in a read the host performs
+  -- on hover or menu open would unload the widget.
+  local okl, one, five, fifteen = pcall(si.load)
+  if not okl then one, five, fifteen = nil, nil, nil end
+  local okm, m = pcall(si.memory)
+  if not okm or type(m) ~= "table" then m = nil end
+  if not m then m = { used = 0, total = 0, percent = 0 } end
+  local okt, t = pcall(si.temperature)
+  if not okt then t = nil end
   local lines = {
     string.format("CPU usage: %d%%", cpu_pct),
-    string.format("Load averages: %.2f, %.2f, %.2f", one, five, fifteen),
+    (one and five and fifteen)
+      and string.format("Load averages: %.2f, %.2f, %.2f", one, five, fifteen)
+      or "Load averages: N/A",
     t and string.format("Temperature: %dC", math.floor(t + 0.5))
       or "Temperature: N/A",
     watts and string.format("Power: %.2f W (avg over 3.0s)", watts)
@@ -244,11 +284,12 @@ local function info_lines()
     string.format("RAM: %.1f/%.1f GiB (%d%%)",
                   m.used / gib, m.total / gib, m.percent),
   }
-  if m.swap_total > 0 then
+  local swap_total = m.swap_total or 0
+  if swap_total > 0 then
     lines[#lines + 1] = string.format("Swap: %.1f/%.1f GiB (%d%%)",
-                                      m.swap_used / gib,
-                                      m.swap_total / gib,
-                                      m.swap_percent)
+                                      (m.swap_used or 0) / gib,
+                                      swap_total / gib,
+                                      m.swap_percent or 0)
   end
   return lines
 end

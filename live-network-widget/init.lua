@@ -24,8 +24,8 @@ local UP = "\226\134\145"     -- heavy up arrow
 local FONT_SIZE = 12          -- matches the native widgets' digit height
 local LEAD = 2                -- px pad before the first arrow, tight like the
                               -- native widgets' own inner spacing
-local GAP = 3                 -- px between arrow and value
-local MID = 7                 -- px between the two groups
+local GAP = 10                -- px between arrow and value
+local MID = 12                -- px between the two groups
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
 
 -- Category icons, verified to render in the bar font stack: a plain
@@ -250,14 +250,24 @@ return {
         local y = math.floor((h - FONT_SIZE) / 2) - 2
         local col = c.color
         fixed_width() -- makes sure the slot is measured before first use
-        local x = LEAD
+        -- Pack the two groups tight and spread the reserved three-digit
+        -- slack evenly over the three spaces (before the first arrow,
+        -- between the groups, after the last value), so the distance
+        -- between values stays even while the allocation stays fixed.
+        local s1 = fmt_rate(rx_mbps)
+        local s2 = fmt_rate(tx_mbps)
+        local wD = text_w(DOWN, FONT_SIZE)
+        local wU = text_w(UP, FONT_SIZE)
+        local w1 = text_w(s1, FONT_SIZE)
+        local w2 = text_w(s2, FONT_SIZE)
+        local x = LEAD + 6
         sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
-        x = x + text_w(DOWN, FONT_SIZE) + GAP
-        sd.text(x, y, fmt_rate(rx_mbps), FONT_SIZE, col)
-        x = x + slot + MID
+        x = x + wD + GAP
+        sd.text(x, y, s1, FONT_SIZE, col)
+        x = x + w1 + MID
         sd.text(x, y, UP, FONT_SIZE, c.upload_color or col)
-        x = x + text_w(UP, FONT_SIZE) + GAP
-        sd.text(x, y, fmt_rate(tx_mbps), FONT_SIZE, col)
+        x = x + wU + GAP
+        sd.text(x, y, s2, FONT_SIZE, col)
         sd.finish()
     end,
 

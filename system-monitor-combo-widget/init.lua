@@ -96,7 +96,7 @@ local function text_w(s, size)
   return #s * size * 0.72 + 4
 end
 local LEAD = 1                     -- px pad before the watts icon
-local GAP = 2                      -- px between icon and value
+local GAP = 0                      -- px between icon and value
 local TRAIL = 2                    -- px trailing pad after the watts value
 local TRIM = 4                     -- px of each native view's own side pad
                                    -- that the neighbour may overlap
@@ -285,7 +285,7 @@ local function draw_combo(wd, h)
   local tcol = ct.color
   if celsius and ct.critical_temp and celsius >= ct.critical_temp then tcol = ct.critical_color or ct.color
   elseif celsius and ct.warning_temp and celsius >= ct.warning_temp then tcol = ct.warning_color or ct.color end
-  sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, temp_label, psize, tcol)
+  sd.text(x + 17, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, temp_label, psize, tcol)
   x = x + slot.temp + g
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.

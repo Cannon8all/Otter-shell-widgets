@@ -93,9 +93,11 @@ local function text_w(s, size)
   if ok and type(v) == "number" and v > 0 then return v end
   return #s * size * 0.72 + 4
 end
-local LEAD = 3                     -- px pad before the icon, matching the
+local LEAD = 1                     -- px pad before the watts icon
 local GAP = 2                      -- px between icon and value
-local TRAIL = 6                    -- px trailing pad after the watts value
+local TRAIL = 2                    -- px trailing pad after the watts value
+local TRIM = 4                     -- px of each native view's own side pad
+                                   -- that the neighbour may overlap
 local ICON_SIZE = 14
 local FONT_SIZE = 13
 
@@ -242,8 +244,8 @@ local function draw_combo(wd, h)
   view_temp.celsius = celsius
   view_mem.percent = mem_pct
   local x = 0
-  x = x + pad_slot("cpu", w.draw("cpu_load", x, 0, h, view_cpu, nil), cpu_pct)
-  x = x + pad_slot("temp", w.draw("cpu_temp", x, 0, h, view_temp, nil), celsius or 0)
+  x = x + pad_slot("cpu", w.draw("cpu_load", x, 0, h, view_cpu, nil) - TRIM, cpu_pct)
+  x = x + pad_slot("temp", w.draw("cpu_temp", x, 0, h, view_temp, nil) - TRIM, celsius or 0)
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   local t = theme.get()
@@ -253,8 +255,8 @@ local function draw_combo(wd, h)
   local pisize = math.min(ICON_SIZE, h - 6)
   local piy = math.floor((h - pisize) / 2)
   local ptxt = power_label()
-  -- Side pads: the native views carry their own leading/trailing space,
-  -- so the hand-drawn group adds the same amount on both sides.
+  -- Side pads: small on purpose, the native views carry their own space
+  -- and the TRIM overlap pulls the neighbouring groups close.
   x = x + LEAD
   if iname then
     sd.icon(x, piy, iname, pisize, pcolor)
@@ -265,7 +267,10 @@ local function draw_combo(wd, h)
   -- so a digit coming or going never moves the memory group.
   x = x + pad_slot("pow", LEAD + (iname and (pisize + GAP) or 0)
                     + text_w(ptxt, psize) + TRAIL, ptxt)
-  x = x + pad_slot("mem", w.draw("memory", x, 0, h, view_mem, nil), mem_pct)
+  -- The memory view carries the largest leading pad of the natives, so
+  -- the group is drawn 18px closer, on top of the shared TRIM.
+  x = x - 18
+  x = x + pad_slot("mem", w.draw("memory", x, 0, h, view_mem, nil) - TRIM, mem_pct)
   sd.finish()
   if x ~= width then
     width = x

@@ -248,7 +248,7 @@ local function draw_combo(wd, h)
   local iname = resolve_icon()
   local psize = math.min(FONT_SIZE, h)
   local pisize = math.min(ICON_SIZE, h - 6)
-  local piy = math.floor((h - pisize) / 2)
+  local piy = math.floor((h - pisize) / 2) - 1
   local ptxt = power_label()
   local pu = LEAD + (iname and (pisize + GAP) or 0)
              + text_w(ptxt, psize) + TRAIL
@@ -271,12 +271,17 @@ local function draw_combo(wd, h)
   end
   local g = GROUP + e
 
+  -- Every group is lifted one pixel together. The memory view's small %
+  -- unit hangs below the digit baseline and loses its last row to the
+  -- bar edge at y=0; lifting just the memory group would misalign it,
+  -- so all four groups share the lift and stay on one baseline.
+  local LIFT = -1
   local x = 0
-  local u = w.draw("cpu_load", x, 0, h, view_cpu, nil) - TRIM
+  local u = w.draw("cpu_load", x, LIFT, h, view_cpu, nil) - TRIM
   nat.cpu[d1] = u
   x = x + u + g - 13
   local x2 = x
-  u = w.draw("cpu_temp", x, 0, h, view_temp, nil) - TRIM
+  u = w.draw("cpu_temp", x, LIFT, h, view_temp, nil) - TRIM
   nat.temp[d2] = u
   x = x + u + g - 7
   -- Power group, drawn by hand: icon + watts in the theme colours,
@@ -287,14 +292,14 @@ local function draw_combo(wd, h)
     sd.icon(x, piy, iname, pisize, pcolor)
     x = x + pisize + GAP
   end
-  sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize, ptxt, psize, pcolor)
+  sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, ptxt, psize, pcolor)
   x = x + text_w(ptxt, psize) + TRAIL + g
   -- The memory view carries the largest leading pad of the natives, so
   -- the group is drawn 10px closer, on top of the shared TRIM. One pixel
   -- up as well: the view's small % unit sits on the very bottom of the
   -- slot and loses its last row to the bar edge otherwise.
   x = x - 8
-  u = w.draw("memory", x, -1, h, view_mem, nil) - TRIM
+  u = w.draw("memory", x, LIFT, h, view_mem, nil) - TRIM
   nat.mem[d4] = u
   sd.finish()
 

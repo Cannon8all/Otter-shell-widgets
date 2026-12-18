@@ -216,22 +216,19 @@ local function text_w(s, size)
 end
 
 local function fmt_rate(mbps)
-    -- Four characters at most, so the fixed slot never wastes a digit's
-    -- width of trailing air: one decimal below 100, whole megabits at or
-    -- above it.
-    if mbps >= 100 then return string.format("%.0f", mbps) end
-    return string.format("%.1f", mbps)
+    -- Whole megabits, no decimals: the bar has no room for fractional
+    -- speeds and the exact value lives in the tooltip.
+    return string.format("%.0f", mbps)
 end
 
--- Fixed slot as wide as the biggest value fmt_rate can print (four
--- characters): the widget keeps one size for ever, so a digit coming or
--- going never pushes the other widgets around, and the reserved slack
--- stays about a digit's width, not three.
-local slot = 0
-local function fixed_width()
-    if slot == 0 then slot = text_w("99.9", FONT_SIZE) end
-    return LEAD * 2 + GAP * 2 + MID + text_w(DOWN, FONT_SIZE)
-         + text_w(UP, FONT_SIZE) + slot * 2
+-- The allocation grows to the widest reading ever seen plus a small pad.
+-- It starts tight on a quiet idle and widens once, when a bigger burst
+-- appears, so a digit coming or going never pushes the other widgets
+-- around and there is never a column of reserved air at the right edge.
+local width = 0
+local function content_width(s1, s2)
+    return LEAD + 6 + text_w(DOWN, FONT_SIZE) + GAP + text_w(s1, FONT_SIZE)
+         + MID + text_w(UP, FONT_SIZE) + GAP + text_w(s2, FONT_SIZE) + 6
 end
 
 local function fill()
@@ -245,7 +242,9 @@ timer.every(TTL_MS, kick_lookups)
 
 return {
     measure = function(max_w, max_h)
-        return fixed_width(), max_h
+        -- First frame has no readings yet; the idle guess is replaced by
+        -- the real one as soon as draw runs.
+        return (width > 0 and width) or content_width("0", "0"), max_h
     end,
 
     draw = function(wd, h)
@@ -254,13 +253,16 @@ return {
         sd.hit(1)
         local y = math.floor((h - FONT_SIZE) / 2) - 2
         local col = c.color
-        fixed_width() -- makes sure the slot is measured before first use
-        -- Pack the two groups tight from a small lead. The slot reserves
-        -- four characters per value; the leftover slack stays at the
-        -- right edge but only ever about a digit wide, thanks to the
-        -- fmt_rate cap.
+        -- Pack the two groups tight from a small lead and grow the
+        -- allocation to the widest reading ever seen, so the right edge
+        -- never carries a column of reserved air.
         local s1 = fmt_rate(rx_mbps)
         local s2 = fmt_rate(tx_mbps)
+        local need = content_width(s1, s2)
+        if need > width then
+            width = need
+            host.redraw()
+        end
         local wD = text_w(DOWN, FONT_SIZE)
         local wU = text_w(UP, FONT_SIZE)
         local w1 = text_w(s1, FONT_SIZE)

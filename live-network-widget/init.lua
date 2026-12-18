@@ -251,6 +251,9 @@ return {
         sd.begin(wd, h)
         sd.rect(0, 0, wd, h, 0x00000000)
         sd.hit(1)
+        -- Vertically centre the text cell in the slot, minus the font's
+        -- ink offset, so the digits keep the native views' baseline. The
+        -- position is derived from h, so it re-centres at any bar height.
         local y = math.floor((h - FONT_SIZE) / 2) - 3
         local col = c.color
         -- Pack the two groups tight from a small lead and grow the

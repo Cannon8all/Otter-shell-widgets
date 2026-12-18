@@ -292,6 +292,9 @@ local function draw_combo(wd, h)
     sd.icon(x, piy, iname, pisize, pcolor)
     x = x + pisize + GAP
   end
+  -- Same height-relative centring as the other widgets: slot centre plus
+  -- the ink offset for this size, so it stays on one baseline at any bar
+  -- height.
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, ptxt, psize, pcolor)
   x = x + text_w(ptxt, psize) + TRAIL + g
   -- The memory view carries the largest leading pad of the natives, so

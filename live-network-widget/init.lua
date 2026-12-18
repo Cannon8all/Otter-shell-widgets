@@ -1,0 +1,291 @@
+-- live-network-widget: a down arrow with the download speed in megabits and
+-- an up arrow with the upload speed, read from NetworkManager's byte
+-- counters with the same EMA smoothing the native widget uses. Hover shows
+-- every connection grouped as wired, wireless, VPN or virtual, each with
+-- its state, internal IP and DNS servers; the external IP comes from a
+-- one-shot HTTPS fetch. Clicking opens on/off buttons for every interface.
+-- DNS and the external IP are fetched in the background and cached, so the
+-- menu and tooltip never block on the network.
+
+local w = require("otter.ui.widgets")
+local host = require("otter.host")
+local bar = require("otter.bar")
+local timer = require("otter.timer")
+local process = require("otter.process")
+local log = require("otter.log")
+local net = require("otter.desktop.network")
+
+-- Bar config for the three native views, re-read on bar reload.
+local c = bar.config("network")
+
+local DOWN = "\226\134\147"   -- heavy down arrow, as the stock widget's tooltip
+local UP = "\226\134\145"     -- heavy up arrow
+local FONT_SIZE = 13
+local LEAD = 6                -- px pad before the first arrow
+local GAP = 3                 -- px between arrow and value
+local MID = 7                 -- px between the two groups
+local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
+
+-- ---- throughput ---------------------------------------------------------
+-- Same integer EMA as the native widget: rates are bytes a second, the EMA
+-- keeps 8 fractional bits, `smoothing_alpha` weighs the newest of 256.
+local prev_rx, prev_tx, prev_ms, ema_rx, ema_tx = 0, 0, 0, 0, 0
+local rx_mbps, tx_mbps = 0, 0
+
+local function sample(s)
+    if not s.available then return end
+    local now_ms = timer.now_ms()
+    local dt = prev_ms > 0 and now_ms - prev_ms or 0
+    local drx = math.max(0, s.rx_bytes - prev_rx)
+    local dtx = math.max(0, s.tx_bytes - prev_tx)
+    prev_rx, prev_tx, prev_ms = s.rx_bytes, s.tx_bytes, now_ms
+    local raw_rx, raw_tx = 0, 0
+    if dt > 0 then
+        raw_rx = drx * 1000 / dt
+        raw_tx = dtx * 1000 / dt
+    end
+    local a = c.smoothing_alpha
+    if ema_rx == 0 and ema_tx == 0 then
+        ema_rx, ema_tx = raw_rx * 256, raw_tx * 256
+    else
+        ema_rx = math.floor((a * raw_rx * 256 + (256 - a) * ema_rx) / 256)
+        ema_tx = math.floor((a * raw_tx * 256 + (256 - a) * ema_tx) / 256)
+    end
+    -- bytes per second to megabits per second
+    rx_mbps = (ema_rx / 256) * 8 / 1000000
+    tx_mbps = (ema_tx / 256) * 8 / 1000000
+end
+
+-- ---- async lookups (DNS servers, external IP) ---------------------------
+
+local dns_cache = {}          -- iface -> { value = "1.1.1.1, 8.8.8.8", at = ms }
+local ext_cache = nil         -- { value = "1.2.3.4", at = ms }
+local dns_busy, ext_busy = {}, false
+
+local function now_ms() return timer.now_ms() end
+
+local function dns_of(iface)
+    local e = dns_cache[iface]
+    return e and e.value or nil
+end
+
+local function refresh_dns(iface)
+    if dns_busy[iface] then return end
+    local e = dns_cache[iface]
+    if e and e.value and now_ms() - e.at < TTL_MS then return end
+    dns_busy[iface] = true
+    process.spawn({ "nmcli", "-g", "IP4.DNS", "device", "show", iface },
+        function(code, out)
+            dns_busy[iface] = nil
+            if code == 0 and out and #out > 0 then
+                local lines = {}
+                for line in out:gmatch("[^\r\n]+") do lines[#lines + 1] = line end
+                dns_cache[iface] = { value = table.concat(lines, ", "), at = now_ms() }
+            else
+                dns_cache[iface] = { value = "n/a", at = now_ms() }
+            end
+            host.redraw()
+        end)
+end
+
+local function refresh_external()
+    if ext_busy then return end
+    if ext_cache and ext_cache.value and now_ms() - ext_cache.at < TTL_MS then return end
+    ext_busy = true
+    process.spawn({ "curl", "-4", "-s", "--max-time", "5", "https://api.ipify.org" },
+        function(code, out)
+            ext_busy = false
+            local v = out and out:gsub("%s+$", "")
+            if code == 0 and v and #v > 0 then
+                ext_cache = { value = v, at = now_ms() }
+            else
+                ext_cache = { value = "n/a", at = now_ms() }
+            end
+            host.redraw()
+        end)
+end
+
+-- Kick the lookups for everything currently connected; called on load and
+-- whenever the tooltip or menu finds a stale cache.
+local function kick_lookups()
+    local ok, conns = pcall(net.connections)
+    if not ok or type(conns) ~= "table" then return end
+    for _, cn in ipairs(conns) do
+        if cn.iface and cn.iface ~= "" then refresh_dns(cn.iface) end
+    end
+    refresh_external()
+end
+
+-- ---- grouping -----------------------------------------------------------
+
+local function classify(cn)
+    if cn.vpn then return "vpn" end
+    if cn.type == "wifi" then return "wireless" end
+    if cn.type == "ethernet" then return "wired" end
+    return "virtual"
+end
+
+local ORDER = { "wired", "wireless", "vpn", "virtual" }
+local LABELS = {
+    wired = "Wired network",
+    wireless = "Wireless network",
+    vpn = "VPN connections",
+    virtual = "Virtual networks",
+}
+
+local function grouped()
+    local ok, conns = pcall(net.connections)
+    if not ok or type(conns) ~= "table" then return {} end
+    local g = {}
+    for _, cn in ipairs(conns) do
+        local cat = classify(cn)
+        g[cat] = g[cat] or {}
+        table.insert(g[cat], cn)
+    end
+    return g
+end
+
+local function is_on(cn)
+    return (cn.active_path or "") ~= "" and (cn.device_state == 100 or cn.device_state == nil)
+end
+
+-- ---- interface on/off ---------------------------------------------------
+
+local function set_interface(iface, want_on)
+    if not iface or iface == "" then return end
+    if want_on then
+        process.spawn({ "nmcli", "device", "connect", iface },
+            function(code) log.info("live-network: connect " .. iface .. " rc=" .. code) end)
+        return
+    end
+    -- prefer the native deactivation when we know the active connection path
+    local ok, conns = pcall(net.connections)
+    if ok and type(conns) == "table" then
+        for _, cn in ipairs(conns) do
+            if cn.iface == iface and (cn.active_path or "") ~= "" then
+                local okd = pcall(net.deactivate, cn.active_path)
+                if okd then return end
+            end
+        end
+    end
+    process.spawn({ "nmcli", "device", "disconnect", iface },
+        function(code) log.info("live-network: disconnect " .. iface .. " rc=" .. code) end)
+end
+
+-- ---- drawing ------------------------------------------------------------
+
+local function text_w(s, size)
+    local ok, v = pcall(w.text_width, s, size)
+    if ok and type(v) == "number" and v > 0 then return v end
+    return #s * size * 0.72 + 4
+end
+
+local function fmt_rate(mbps)
+    return string.format("%.1f", mbps)
+end
+
+local width = 0
+local view = { link = "ethernet", strength = 0, activity = "idle" }
+
+local function fill()
+    local s = net.status()
+    sample(s)
+end
+fill()
+net.subscribe(function() fill(); host.redraw() end)
+timer.after(1200, kick_lookups)
+timer.every(TTL_MS, kick_lookups)
+
+return {
+    measure = function(max_w, max_h)
+        if width > 0 then return width, max_h end
+        -- guess: two arrows plus two three-digit numbers
+        return text_w(DOWN, FONT_SIZE) + text_w("000.0", FONT_SIZE)
+             + MID + text_w(UP, FONT_SIZE) + text_w("000.0", FONT_SIZE) + LEAD * 2 + 8,
+             max_h
+    end,
+
+    draw = function(wd, h)
+        sd.begin(wd, h)
+        sd.rect(0, 0, wd, h, 0x00000000)
+        sd.hit(1)
+        local y = math.floor((h - FONT_SIZE) / 2) - 1
+        local col = c.color
+        local x = LEAD
+        sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
+        x = x + text_w(DOWN, FONT_SIZE) + GAP
+        local s1 = fmt_rate(rx_mbps)
+        sd.text(x, y, s1, FONT_SIZE, col)
+        x = x + text_w(s1, FONT_SIZE) + MID
+        sd.text(x, y, UP, FONT_SIZE, c.upload_color or col)
+        x = x + text_w(UP, FONT_SIZE) + GAP
+        local s2 = fmt_rate(tx_mbps)
+        sd.text(x, y, s2, FONT_SIZE, col)
+        sd.finish()
+        local used = x + text_w(s2, FONT_SIZE) + LEAD
+        if used ~= width then
+            width = used
+            host.redraw()
+        end
+    end,
+
+    tooltip = function()
+        local g = grouped()
+        local out = {}
+        for _, cat in ipairs(ORDER) do
+            local list = g[cat]
+            if list then
+                out[#out + 1] = LABELS[cat]
+                for _, cn in ipairs(list) do
+                    local state = is_on(cn) and "connected" or "off"
+                    local ip = (cn.ip and cn.ip ~= "") and cn.ip or "no IP"
+                    local dns = dns_of(cn.iface) or "..."
+                    out[#out + 1] = "  " .. (cn.name or cn.iface)
+                        .. ": " .. state .. ", " .. ip .. ", DNS " .. dns
+                end
+            end
+        end
+        out[#out + 1] = "External IP: " .. ((ext_cache and ext_cache.value) or "...")
+        return { { text = table.concat(out, "\n") } }
+    end,
+
+    menu = function()
+        local g = grouped()
+        local items = {}
+        for _, cat in ipairs(ORDER) do
+            local list = g[cat]
+            if list then
+                items[#items + 1] = {
+                    kind = "item", id = "cat:" .. cat, label = LABELS[cat],
+                    depth = 0, enabled = "0",
+                }
+                for _, cn in ipairs(list) do
+                    local on = is_on(cn)
+                    items[#items + 1] = {
+                        kind = "item", id = "toggle:" .. (cn.iface or cn.name),
+                        label = "  " .. (cn.name or cn.iface) .. " - " .. (on and "on" or "off"),
+                        depth = 1, toggle = "1", checked = on and "1" or "0",
+                        enabled = "1",
+                    }
+                end
+            end
+        end
+        return items
+    end,
+
+    menu_activate = function(id)
+        if type(id) == "string" and id:match("^toggle:") then
+            local iface = id:match("^toggle:(.+)$")
+            local ok, conns = pcall(net.connections)
+            if ok and type(conns) == "table" then
+                for _, cn in ipairs(conns) do
+                    if (cn.iface or cn.name) == iface then
+                        set_interface(iface, not is_on(cn))
+                        break
+                    end
+                end
+            end
+        end
+        return { close = "1" }
+    end,
+}

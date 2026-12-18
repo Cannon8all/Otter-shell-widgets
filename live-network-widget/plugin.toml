@@ -1,0 +1,5 @@
+name = "live-network-widget"
+version = "0.1.0"
+kind = "widget"
+capabilities = ["network", "spawn"]
+description = "Live download/upload in megabits with per-interface on/off controls"

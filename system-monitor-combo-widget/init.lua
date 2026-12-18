@@ -1,8 +1,10 @@
 -- System-Monitor-Combo-Widget: CPU usage, CPU temperature, CPU power
--- draw and memory usage packed into one bar slot, in that order. The first three are drawn
--- as the native widget views (otter.ui.widgets) back to back in a single
--- frame, so icons, colours and thresholds stay exactly as configured for
--- cpu_load, cpu_temp and memory. Usage, temperature and memory are read
+-- draw and memory usage packed into one bar slot, in that order. The icons
+-- come from the native widget views (otter.ui.widgets), drawn with a hint
+-- narrow enough that only the icon renders, so the glyphs stay exactly as
+-- configured for cpu_load, cpu_temp and memory; the values are drawn by
+-- hand, snug against their icons on one shared baseline, in the native
+-- threshold colours. Usage, temperature and memory are read
 -- in-process from otter.desktop.sysinfo; the power group reads the kernel
 -- RAPL energy counter (the widget's only spawned process) and shows n/a
 -- when no counter is readable. The last reading is cached to one scoped
@@ -248,30 +250,43 @@ local function draw_combo(wd, h)
   local pisize = math.min(ICON_SIZE, h - 6)
   local piy = math.floor((h - pisize) / 2) - 1
   local ptxt = power_label()
-  -- Calibrate against the widest readings off screen before the real
-  -- values overwrite them; one frame, invisible, then constants for ever.
-  if not slot.cpu then
-    view_cpu.percent = 100
+  -- Calibrate the temperature group's reserved width once against the
+  -- widest reading, off screen and invisible; a constant for ever. The
+  -- cpu and memory groups size their own reserved width from the value
+  -- text, so their icons never move whatever the digits do.
+  if not slot.temp then
     view_temp.celsius = 99
-    slot.cpu = w.draw("cpu_load", -400, 0, h, view_cpu, nil) - TRIM
     slot.temp = w.draw("cpu_temp", -400, 0, h, view_temp, nil) - TRIM
   end
+  -- The calibration above overwrote the views with the widest reading;
+  -- put the real values back so even the first frame shows them.
+  view_cpu.percent = cpu_pct
+  view_temp.celsius = celsius
+  view_mem.percent = mem_pct
 
   -- Fixed slots: every group reserves the width of its widest reading,
   -- so the icons sit at one spot for ever and only the values change
   -- inside their slots.
   local g = GROUP
 
-  -- Every group is lifted one pixel together. The memory view's small %
-  -- unit hangs below the digit baseline and loses its last row to the
-  -- bar edge at y=0; lifting just the memory group would misalign it,
-  -- so all four groups share the lift and stay on one baseline.
+  -- Every icon is lifted one pixel together so the four groups share one
+  -- visual line; the hand-drawn values sit on their own shared baseline.
   local LIFT = -1
   local x = 0
-  w.draw("cpu_load", x, LIFT, h, view_cpu, slot.cpu)
-  x = x + slot.cpu + g - 13
-  w.draw("cpu_temp", x, LIFT, h, view_temp, slot.temp)
-  x = x + slot.temp + g - 7
+  w.draw("cpu_load", x, LIFT, h, view_cpu, 18)
+  local pct_label = tostring(cpu_pct) .. "%"
+  local pcol = cc.color
+  if cpu_pct >= (cc.critical_threshold or 101) then pcol = cc.critical_color or cc.color
+  elseif cpu_pct >= (cc.warning_threshold or 101) then pcol = cc.warning_color or cc.color end
+  sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, pct_label, psize, pcol)
+  x = x + 20 + math.max(text_w("100%", psize), text_w(pct_label, psize)) + g - 13
+  w.draw("cpu_temp", x, LIFT, h, view_temp, 18)
+  local temp_label = celsius and (tostring(celsius) .. "°C") or "n/a"
+  local tcol = ct.color
+  if celsius and ct.critical_temp and celsius >= ct.critical_temp then tcol = ct.critical_color or ct.color
+  elseif celsius and ct.warning_temp and celsius >= ct.warning_temp then tcol = ct.warning_color or ct.color end
+  sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, temp_label, psize, tcol)
+  x = x + slot.temp + g - 2
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   x = x + LEAD
@@ -285,19 +300,20 @@ local function draw_combo(wd, h)
   -- height.
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, ptxt, psize, pcolor)
   x = x + math.max(text_w(ptxt, psize), text_w("999 W", psize)) + TRAIL + g
-  -- The memory view carries the largest leading pad of the natives, so
-  -- the group is drawn 10px closer, on top of the shared TRIM. One pixel
-  -- up as well: the view's small % unit sits on the very bottom of the
-  -- slot and loses its last row to the bar edge otherwise.
+  -- The memory group sits 10px closer, on top of the shared TRIM, like
+  -- the earlier layout had it: icon from the native view, value by hand.
   x = x - 8
-  -- The view clips the small % unit one column short when it lays itself
-  -- out at its natural width, so it is handed a 52px slot instead: wide
-  -- enough for the glyph, no wider than the gap it already reserves.
-  w.draw("memory", x, LIFT, h, view_mem, 52)
+  w.draw("memory", x, LIFT, h, view_mem, 18)
+  local mem_label = tostring(mem_pct) .. "%"
+  local mcol = cm.color
+  if mem_pct >= (cm.critical_threshold or 101) then mcol = cm.critical_color or cm.color
+  elseif mem_pct >= (cm.warning_threshold or 101) then mcol = cm.warning_color or cm.color end
+  sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, mem_label, psize, mcol)
   sd.finish()
 
-  -- Reserved total: the fixed slots, ending at the memory view's slot
-  -- edge. Constant for every reading, so nothing downstream moves.
+  -- Reserved total: the fixed slots plus the memory group's reserved air
+  -- after its widest reading. Constant for every reading, so nothing
+  -- downstream moves.
   local res = x + 52
   if res > width then
     width = res

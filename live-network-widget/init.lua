@@ -1,11 +1,12 @@
 -- live-network-widget: a down arrow with the download speed in megabits and
 -- an up arrow with the upload speed, read from NetworkManager's byte
 -- counters with the same EMA smoothing the native widget uses. Hover shows
--- every connection grouped as wired, wireless, VPN or virtual, each with
--- its state, internal IP and DNS servers; the external IP comes from a
--- one-shot HTTPS fetch. Clicking opens on/off buttons for every interface.
--- DNS and the external IP are fetched in the background and cached, so the
--- menu and tooltip never block on the network.
+-- every connection as one block: icon and name, then whether it is
+-- connected, the external IP, the internal IP and the DNS servers, in that
+-- order, for wired, wireless, VPN and virtual networks alike. Clicking
+-- opens on/off buttons for every interface. DNS and the external IP are
+-- fetched in the background and cached, so the menu and tooltip never
+-- block on the network.
 
 local w = require("otter.ui.widgets")
 local host = require("otter.host")
@@ -20,11 +21,21 @@ local c = bar.config("network")
 
 local DOWN = "\226\134\147"   -- heavy down arrow, as the stock widget's tooltip
 local UP = "\226\134\145"     -- heavy up arrow
-local FONT_SIZE = 13
+local FONT_SIZE = 16
 local LEAD = 6                -- px pad before the first arrow
 local GAP = 3                 -- px between arrow and value
 local MID = 7                 -- px between the two groups
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
+
+-- Category icons, verified to render in the bar font stack: a plain
+-- horizontal bar for wired, the antenna bars for wireless, a lock for VPN
+-- and an outlined rectangle for virtual networks.
+local ICON = {
+    wired = "\226\150\172",              -- horizontal bar
+    wireless = "\240\159\147\182",       -- antenna bars (colour emoji)
+    vpn = "\240\159\148\178",            -- lock
+    virtual = "\226\150\173",            -- outlined rectangle
+}
 
 -- ---- throughput ---------------------------------------------------------
 -- Same integer EMA as the native widget: rates are bytes a second, the EMA
@@ -126,12 +137,6 @@ local function classify(cn)
 end
 
 local ORDER = { "wired", "wireless", "vpn", "virtual" }
-local LABELS = {
-    wired = "Wired network",
-    wireless = "Wireless network",
-    vpn = "VPN connections",
-    virtual = "Virtual networks",
-}
 
 local function grouped()
     local ok, conns = pcall(net.connections)
@@ -185,7 +190,6 @@ local function fmt_rate(mbps)
 end
 
 local width = 0
-local view = { link = "ethernet", strength = 0, activity = "idle" }
 
 local function fill()
     local s = net.status()
@@ -231,21 +235,28 @@ return {
 
     tooltip = function()
         local g = grouped()
+        local ext = (ext_cache and ext_cache.value) or "..."
         local out = {}
         for _, cat in ipairs(ORDER) do
             local list = g[cat]
             if list then
-                out[#out + 1] = LABELS[cat]
                 for _, cn in ipairs(list) do
-                    local state = is_on(cn) and "connected" or "off"
-                    local ip = (cn.ip and cn.ip ~= "") and cn.ip or "no IP"
+                    local icon = ICON[cat]
+                    local state = is_on(cn) and "connected" or "not connected"
+                    local ip = (cn.ip and cn.ip ~= "") and cn.ip or "n/a"
                     local dns = dns_of(cn.iface) or "..."
-                    out[#out + 1] = "  " .. (cn.name or cn.iface)
-                        .. ": " .. state .. ", " .. ip .. ", DNS " .. dns
+                    -- one block per interface: icon and name, then the five
+                    -- values, each on its own line
+                    out[#out + 1] = icon .. " " .. (cn.name or cn.iface or cat)
+                    out[#out + 1] = "  " .. state
+                    out[#out + 1] = "  external ip: " .. ext
+                    out[#out + 1] = "  internal ip: " .. ip
+                    out[#out + 1] = "  dns adress: " .. dns
+                    out[#out + 1] = ""
                 end
             end
         end
-        out[#out + 1] = "External IP: " .. ((ext_cache and ext_cache.value) or "...")
+        if #out == 0 then out[#out + 1] = "No connections" end
         return { { text = table.concat(out, "\n") } }
     end,
 
@@ -256,7 +267,7 @@ return {
             local list = g[cat]
             if list then
                 items[#items + 1] = {
-                    kind = "item", id = "cat:" .. cat, label = LABELS[cat],
+                    kind = "item", id = "cat:" .. cat, label = ICON[cat] .. " " .. cat,
                     depth = 0, enabled = "0",
                 }
                 for _, cn in ipairs(list) do

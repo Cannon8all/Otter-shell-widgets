@@ -24,8 +24,8 @@ separate widgets:
   `cpu_temp_*`, `memory_*` in `otter-bar.conf`).
 - The CPU watts group is drawn by this widget: it reads the kernel's RAPL
   energy counter and shows the average package draw over the last few
-  seconds in the theme's accent colour, or `n/a` when no counter is
-  readable. After a bar restart or reload the last known draw is repainted
+  seconds as a whole number (no decimal), in the theme's accent colour, or
+  `n/a` when no counter is readable. After a bar restart or reload the last known draw is repainted
   at once from a small cache file, and live averages resume within a few
   seconds.
 - Tooltip: one block with every value stacked below each other: CPU
@@ -35,6 +35,9 @@ separate widgets:
 - Click popup: the same value block as the hover tooltip, one row per
   line. Middle-click forces a fresh power sample immediately.
 - A missing sensor shows `N/A`, never a crash.
+- Every group keeps one fixed width: the percentages and the watts each
+  reserve room for three digits, so a digit coming or going never changes
+  the widget width and never pushes the other bar widgets around.
 
 ## Install
 

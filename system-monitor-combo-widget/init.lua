@@ -129,8 +129,7 @@ end
 
 local function power_label()
   if not watts then return "n/a" end
-  if watts >= 100 then return string.format("%.0f W", watts) end
-  return string.format("%.1f W", watts)
+  return string.format("%.0f W", watts)
 end
 
 local function sample_power()
@@ -213,6 +212,22 @@ local view_mem = {
   critical_threshold = cm.critical_threshold,
 }
 
+-- Fixed slots: each group reserves room for its widest reading (three
+-- digits for the percentages and the watts), so a digit coming or going
+-- never changes the widget width and never pushes the other widgets
+-- around. Slots only ever grow, so they converge to the right size
+-- within the first readings.
+local slots = { cpu = 0, temp = 0, mem = 0, pow = 0 }
+local DW = text_w("0", FONT_SIZE) -- one digit's advance
+local function pad_slot(key, used, s)
+  local d = #(tostring(s):match("%d+") or "")
+  if d < 1 then d = 1 end
+  if d > 3 then d = 3 end
+  local need = used + (3 - d) * DW
+  if need > slots[key] then slots[key] = need end
+  return slots[key]
+end
+
 -- Width is known only after a draw: first measure guesses (three native
 -- widgets wide), first draw reports the real width and asks for a relayout.
 local width = 0
@@ -227,8 +242,8 @@ local function draw_combo(wd, h)
   view_temp.celsius = celsius
   view_mem.percent = mem_pct
   local x = 0
-  x = x + w.draw("cpu_load", x, 0, h, view_cpu, nil)
-  x = x + w.draw("cpu_temp", x, 0, h, view_temp, nil)
+  x = x + pad_slot("cpu", w.draw("cpu_load", x, 0, h, view_cpu, nil), cpu_pct)
+  x = x + pad_slot("temp", w.draw("cpu_temp", x, 0, h, view_temp, nil), celsius or 0)
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   local t = theme.get()
@@ -246,10 +261,11 @@ local function draw_combo(wd, h)
     x = x + pisize + GAP
   end
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize, ptxt, psize, pcolor)
-  -- Trailing pad: without it the watts value sits flush against the
-  -- memory icon, much tighter than the native groups' own spacing.
-  x = x + text_w(ptxt, psize) + TRAIL
-  x = x + w.draw("memory", x, 0, h, view_mem, nil)
+  -- Trailing pad: the watts group reserves three digits and no decimal,
+  -- so a digit coming or going never moves the memory group.
+  x = x + pad_slot("pow", LEAD + (iname and (pisize + GAP) or 0)
+                    + text_w(ptxt, psize) + TRAIL, ptxt)
+  x = x + pad_slot("mem", w.draw("memory", x, 0, h, view_mem, nil), mem_pct)
   sd.finish()
   if x ~= width then
     width = x

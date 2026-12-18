@@ -299,7 +299,10 @@ local function draw_combo(wd, h)
   -- up as well: the view's small % unit sits on the very bottom of the
   -- slot and loses its last row to the bar edge otherwise.
   x = x - 8
-  u = w.draw("memory", x, LIFT, h, view_mem, nil) - TRIM
+  -- The view clips the small % unit one column short when it lays itself
+  -- out at its natural width, so it is handed a 52px slot instead: wide
+  -- enough for the glyph, no wider than the gap it already reserves.
+  u = w.draw("memory", x, LIFT, h, view_mem, 52) - TRIM
   nat.mem[d4] = u
   sd.finish()
 

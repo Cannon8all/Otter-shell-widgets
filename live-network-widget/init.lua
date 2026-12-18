@@ -251,7 +251,7 @@ return {
         sd.begin(wd, h)
         sd.rect(0, 0, wd, h, 0x00000000)
         sd.hit(1)
-        local y = math.floor((h - FONT_SIZE) / 2) - 2
+        local y = math.floor((h - FONT_SIZE) / 2) - 3
         local col = c.color
         -- Pack the two groups tight from a small lead and grow the
         -- allocation to the widest reading ever seen, so the right edge

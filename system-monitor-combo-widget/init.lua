@@ -214,20 +214,20 @@ local view_mem = {
   critical_threshold = cm.critical_threshold,
 }
 
--- Fixed slots: each group reserves room for its widest reading (three
--- digits for the percentages and the watts), so a digit coming or going
--- never changes the widget width and never pushes the other widgets
--- around. Slots only ever grow, so they converge to the right size
--- within the first readings.
-local slots = { cpu = 0, temp = 0, mem = 0, pow = 0 }
+-- Each group reserves room for its widest reading (three digits for the
+-- percentages and the watts), so a digit coming or going never changes
+-- the widget width and never pushes the other widgets around. The
+-- reserved slack is spread evenly over the gaps between the groups, so
+-- the values always sit at an even distance: tight but never touching.
+local GROUP = 6                  -- px between groups before slack spread
 local DW = text_w("0", FONT_SIZE) -- one digit's advance
-local function pad_slot(key, used, s)
-  local d = #(tostring(s):match("%d+") or "")
+local nat = { cpu = {}, temp = {}, mem = {} } -- last used width per digit count
+
+local function dnum(s)
+  local d = #(tostring(s):match("%d+") or "0")
   if d < 1 then d = 1 end
   if d > 3 then d = 3 end
-  local need = used + (3 - d) * DW
-  if need > slots[key] then slots[key] = need end
-  return slots[key]
+  return d
 end
 
 -- Width is known only after a draw: first measure guesses (three native
@@ -243,11 +243,6 @@ local function draw_combo(wd, h)
   view_cpu.percent = cpu_pct
   view_temp.celsius = celsius
   view_mem.percent = mem_pct
-  local x = 0
-  x = x + pad_slot("cpu", w.draw("cpu_load", x, 0, h, view_cpu, nil) - TRIM, cpu_pct)
-  x = x + pad_slot("temp", w.draw("cpu_temp", x, 0, h, view_temp, nil) - TRIM, celsius or 0)
-  -- Power group, drawn by hand: icon + watts in the theme colours,
-  -- sitting between the temperature and memory groups.
   local t = theme.get()
   local pcolor = watts and t.colors.accent or t.colors.muted
   local iname = resolve_icon()
@@ -255,25 +250,61 @@ local function draw_combo(wd, h)
   local pisize = math.min(ICON_SIZE, h - 6)
   local piy = math.floor((h - pisize) / 2)
   local ptxt = power_label()
-  -- Side pads: small on purpose, the native views carry their own space
-  -- and the TRIM overlap pulls the neighbouring groups close.
+  local pu = LEAD + (iname and (pisize + GAP) or 0)
+             + text_w(ptxt, psize) + TRAIL
+  local d1 = dnum(cpu_pct)
+  local d2 = dnum(celsius or 0)
+  local d3 = dnum(ptxt)
+  local d4 = dnum(mem_pct)
+
+  -- Gap spread: the reserved three-digit slack that the current
+  -- readings do not need is divided evenly over the three gaps, so
+  -- the distance between groups stays even. Uses the previous frame's
+  -- used widths; the first frames simply draw tight.
+  local c1 = nat.cpu[d1]
+  local c2 = nat.temp[d2]
+  local c4 = nat.mem[d4]
+  local e = 0
+  if c1 and c2 and c4 then
+    local packed = c1 - 13 + c2 - 7 + c4 + pu - 8 + 3 * GROUP
+    e = math.max(0, math.floor((width - packed) / 3))
+  end
+  local g = GROUP + e
+
+  local x = 0
+  local u = w.draw("cpu_load", x, 0, h, view_cpu, nil) - TRIM
+  nat.cpu[d1] = u
+  x = x + u + g - 13
+  local x2 = x
+  u = w.draw("cpu_temp", x, 0, h, view_temp, nil) - TRIM
+  nat.temp[d2] = u
+  x = x + u + g - 7
+  -- Power group, drawn by hand: icon + watts in the theme colours,
+  -- sitting between the temperature and memory groups.
   x = x + LEAD
+  local xp = x
   if iname then
     sd.icon(x, piy, iname, pisize, pcolor)
     x = x + pisize + GAP
   end
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize, ptxt, psize, pcolor)
-  -- Trailing pad: the watts group reserves three digits and no decimal,
-  -- so a digit coming or going never moves the memory group.
-  x = x + pad_slot("pow", LEAD + (iname and (pisize + GAP) or 0)
-                    + text_w(ptxt, psize) + TRAIL, ptxt)
+  x = x + text_w(ptxt, psize) + TRAIL + g
   -- The memory view carries the largest leading pad of the natives, so
-  -- the group is drawn 18px closer, on top of the shared TRIM.
-  x = x - 18
-  x = x + pad_slot("mem", w.draw("memory", x, 0, h, view_mem, nil) - TRIM, mem_pct)
+  -- the group is drawn 10px closer, on top of the shared TRIM.
+  x = x - 8
+  u = w.draw("memory", x, 0, h, view_mem, nil) - TRIM
+  nat.mem[d4] = u
   sd.finish()
-  if x ~= width then
-    width = x
+
+  -- Reserved total for the current digit counts. The allocation only
+  -- ever grows, when a wider reading appears, so other widgets never
+  -- get pushed around by a digit coming or going.
+  local res = u + (3 - d4) * DW
+  res = res + (nat.cpu[d1] or u) + (3 - d1) * DW
+  res = res + (nat.temp[d2] or u) + (3 - d2) * DW
+  res = res + pu + (3 - d3) * DW
+  if res > width then
+    width = res
     host.redraw()
   end
 end

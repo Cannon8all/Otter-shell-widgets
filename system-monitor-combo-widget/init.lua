@@ -286,7 +286,7 @@ local function draw_combo(wd, h)
   if celsius and ct.critical_temp and celsius >= ct.critical_temp then tcol = ct.critical_color or ct.color
   elseif celsius and ct.warning_temp and celsius >= ct.warning_temp then tcol = ct.warning_color or ct.color end
   sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, temp_label, psize, tcol)
-  x = x + slot.temp + g - 5
+  x = x + slot.temp + g
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   x = x + LEAD

@@ -1,5 +1,6 @@
--- live-network-widget: a down arrow with the download speed in megabits and
--- an up arrow with the upload speed, read from NetworkManager's byte
+-- live-network-widget: a download icon with the download speed in
+-- megabits and an upload icon with the upload speed, read from
+-- NetworkManager's byte
 -- counters with the same EMA smoothing the native widget uses. Hover shows
 -- every connection as one block: icon and name, then whether it is
 -- connected, the external IP, the internal IP and the DNS servers, in that
@@ -19,12 +20,11 @@ local net = require("otter.desktop.network")
 -- Bar config for the three native views, re-read on bar reload.
 local c = bar.config("network")
 
-local DOWN = "\226\134\147"   -- heavy down arrow, as the stock widget's tooltip
-local UP = "\226\134\145"     -- heavy up arrow
+local DOWN = "\239\128\153"   -- download tray glyph, same pictogram family as
+local UP = "\239\130\147"     -- the combo widget's icons
 local FONT_SIZE = 12          -- matches the native widgets' digit height
-local LEAD = 2                -- px pad before the first arrow, tight like the
-                              -- native widgets' own inner spacing
-local GAP = 10                -- px between arrow and value
+local LEAD = 2                -- px pad before the first icon
+local GAP = 6                 -- px between icon and value, like the combo
 local MID = 12                -- px between the two groups
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
 

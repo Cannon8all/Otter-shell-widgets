@@ -21,8 +21,9 @@ local c = bar.config("network")
 
 local DOWN = "\226\134\147"   -- heavy down arrow, as the stock widget's tooltip
 local UP = "\226\134\145"     -- heavy up arrow
-local FONT_SIZE = 16
-local LEAD = 6                -- px pad before the first arrow
+local FONT_SIZE = 12          -- matches the native widgets' digit height
+local LEAD = 2                -- px pad before the first arrow, tight like the
+                              -- native widgets' own inner spacing
 local GAP = 3                 -- px between arrow and value
 local MID = 7                 -- px between the two groups
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
@@ -138,11 +139,40 @@ end
 
 local ORDER = { "wired", "wireless", "vpn", "virtual" }
 
-local function grouped()
+-- Interfaces we have ever seen stay listed even when they are off, so
+-- switching one off in the menu does not make it disappear.
+local known = {}
+local current = {}
+
+local function refresh_known()
     local ok, conns = pcall(net.connections)
-    if not ok or type(conns) ~= "table" then return {} end
-    local g = {}
+    if not ok or type(conns) ~= "table" then return end
+    current = {}
     for _, cn in ipairs(conns) do
+        local iface = cn.iface
+        if iface and iface ~= "" then
+            current[iface] = cn
+            known[iface] = { name = cn.name, type = cn.type, vpn = cn.vpn }
+        end
+    end
+end
+
+local function iface_entry(iface)
+    local meta = known[iface]
+    local cn = current[iface]
+    if cn then return cn end
+    -- not in the current connections: it is off, keep its last known name
+    return { iface = iface, name = meta.name, type = meta.type, vpn = meta.vpn }
+end
+
+local function grouped()
+    refresh_known()
+    local g = {}
+    local names = {}
+    for iface in pairs(known) do names[#names + 1] = iface end
+    table.sort(names)
+    for _, iface in ipairs(names) do
+        local cn = iface_entry(iface)
         local cat = classify(cn)
         g[cat] = g[cat] or {}
         table.insert(g[cat], cn)
@@ -213,7 +243,7 @@ return {
         sd.begin(wd, h)
         sd.rect(0, 0, wd, h, 0x00000000)
         sd.hit(1)
-        local y = math.floor((h - FONT_SIZE) / 2) - 1
+        local y = math.floor((h - FONT_SIZE) / 2) - 2
         local col = c.color
         local x = LEAD
         sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)

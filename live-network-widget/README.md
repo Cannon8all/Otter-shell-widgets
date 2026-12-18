@@ -15,16 +15,19 @@ Hover to see every connection grouped into four categories:
 - VPN connections
 - Virtual networks, such as the bridges VM software creates
 
-Each entry shows whether it is connected, its internal IP address and its
-DNS servers. The widget also shows your external IP, fetched once over
-HTTPS and cached for ten minutes. DNS lookups use `nmcli`, so NetworkManager
-must be running, which it is whenever this widget shows a link.
+Each entry is listed as one block, icon and name first, then the
+connected state, the external IP, the internal IP and the DNS servers,
+each on its own line. The external IP is fetched once over HTTPS and
+cached for ten minutes. DNS lookups use `nmcli`, so NetworkManager must
+be running, which it is whenever this widget shows a link.
 
-Clicking the widget opens a menu with an on/off button for every
-interface. Turning one off deactivates it through NetworkManager. Turning
-one on reconnects it with `nmcli device connect`. Interfaces managed
-outside NetworkManager, such as some libvirt bridges, cannot be toggled
-this way and stay as they are.
+Clicking the widget opens a menu with the interface name and an on/off
+button for every interface. Interfaces stay listed after you switch
+them off, so they can be switched back on. Turning one off deactivates
+it through NetworkManager; turning one on reconnects it with
+`nmcli device connect`. Interfaces managed outside NetworkManager, such
+as some libvirt bridges, cannot be toggled this way and stay as they
+are.
 
 ## Requirements
 

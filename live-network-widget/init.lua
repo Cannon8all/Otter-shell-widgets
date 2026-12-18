@@ -222,14 +222,18 @@ local function fmt_rate(mbps)
     return string.format("%.1f", mbps)
 end
 
--- The allocation grows to the widest reading ever seen plus a small pad.
--- It starts tight on a quiet idle and widens once, when a bigger burst
--- appears, so a digit coming or going never pushes the other widgets
--- around and there is never a column of reserved air at the right edge.
+-- Fixed value slots: the icons and the slot boundaries never move, only
+-- the digits inside them change. A slot is as wide as the widest string
+-- fmt_rate can print below four characters ("99.9" or "9999"); a reading
+-- wider than that (gigabit bursts) still grows the allocation once.
 local width = 0
+local SLOT4 = math.max(text_w("99.9", FONT_SIZE), text_w("9999", FONT_SIZE))
+local function sw(s)
+    return math.max(text_w(s, FONT_SIZE), SLOT4)
+end
 local function content_width(s1, s2)
-    return LEAD + 6 + text_w(DOWN, FONT_SIZE) + GAP + text_w(s1, FONT_SIZE)
-         + MID + text_w(UP, FONT_SIZE) + GAP + text_w(s2, FONT_SIZE) + 6
+    return LEAD + 6 + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
+         + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2) + 6
 end
 
 local function fill()
@@ -269,8 +273,8 @@ return {
         end
         local wD = text_w(DOWN, FONT_SIZE)
         local wU = text_w(UP, FONT_SIZE)
-        local w1 = text_w(s1, FONT_SIZE)
-        local w2 = text_w(s2, FONT_SIZE)
+        local w1 = sw(s1)
+        local w2 = sw(s2)
         local x = LEAD + 6
         sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
         x = x + wD + GAP

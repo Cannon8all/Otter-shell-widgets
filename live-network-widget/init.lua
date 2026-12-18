@@ -216,9 +216,10 @@ local function text_w(s, size)
 end
 
 local function fmt_rate(mbps)
-    -- Whole megabits, no decimals: the bar has no room for fractional
-    -- speeds and the exact value lives in the tooltip.
-    return string.format("%.0f", mbps)
+    -- One decimal below 100 Mb, whole megabits at or above it, so the
+    -- slot never needs more than four characters.
+    if mbps >= 100 then return string.format("%.0f", mbps) end
+    return string.format("%.1f", mbps)
 end
 
 -- The allocation grows to the widest reading ever seen plus a small pad.

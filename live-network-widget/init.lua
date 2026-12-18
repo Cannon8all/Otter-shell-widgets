@@ -219,7 +219,15 @@ local function fmt_rate(mbps)
     return string.format("%.1f", mbps)
 end
 
-local width = 0
+-- Fixed slot as wide as the biggest value ("000.0"): the widget keeps one
+-- size for ever, so a digit coming or going never pushes the other
+-- widgets around.
+local slot = 0
+local function fixed_width()
+    if slot == 0 then slot = text_w("000.0", FONT_SIZE) end
+    return LEAD * 2 + GAP * 2 + MID + text_w(DOWN, FONT_SIZE)
+         + text_w(UP, FONT_SIZE) + slot * 2
+end
 
 local function fill()
     local s = net.status()
@@ -232,11 +240,7 @@ timer.every(TTL_MS, kick_lookups)
 
 return {
     measure = function(max_w, max_h)
-        if width > 0 then return width, max_h end
-        -- guess: two arrows plus two three-digit numbers
-        return text_w(DOWN, FONT_SIZE) + text_w("000.0", FONT_SIZE)
-             + MID + text_w(UP, FONT_SIZE) + text_w("000.0", FONT_SIZE) + LEAD * 2 + 8,
-             max_h
+        return fixed_width(), max_h
     end,
 
     draw = function(wd, h)
@@ -245,22 +249,16 @@ return {
         sd.hit(1)
         local y = math.floor((h - FONT_SIZE) / 2) - 2
         local col = c.color
+        fixed_width() -- makes sure the slot is measured before first use
         local x = LEAD
         sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
         x = x + text_w(DOWN, FONT_SIZE) + GAP
-        local s1 = fmt_rate(rx_mbps)
-        sd.text(x, y, s1, FONT_SIZE, col)
-        x = x + text_w(s1, FONT_SIZE) + MID
+        sd.text(x, y, fmt_rate(rx_mbps), FONT_SIZE, col)
+        x = x + slot + MID
         sd.text(x, y, UP, FONT_SIZE, c.upload_color or col)
         x = x + text_w(UP, FONT_SIZE) + GAP
-        local s2 = fmt_rate(tx_mbps)
-        sd.text(x, y, s2, FONT_SIZE, col)
+        sd.text(x, y, fmt_rate(tx_mbps), FONT_SIZE, col)
         sd.finish()
-        local used = x + text_w(s2, FONT_SIZE) + LEAD
-        if used ~= width then
-            width = used
-            host.redraw()
-        end
     end,
 
     tooltip = function()

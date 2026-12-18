@@ -51,5 +51,7 @@ Restart the bar.
   three dots until the first fetch completes.
 - Speeds are smoothed like the native widget, so a short burst reads a
   little lower than its peak.
+- The widget keeps one fixed width, so changing speeds never push the
+  other bar widgets around.
 - Left clicking opens the menu. There is no password prompt or Wi-Fi
   panel here; those stay on the stock widget if you keep it installed.

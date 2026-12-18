@@ -279,14 +279,14 @@ local function draw_combo(wd, h)
   if cpu_pct >= (cc.critical_threshold or 101) then pcol = cc.critical_color or cc.color
   elseif cpu_pct >= (cc.warning_threshold or 101) then pcol = cc.warning_color or cc.color end
   sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, pct_label, psize, pcol)
-  x = x + 20 + math.max(text_w("100%", psize), text_w(pct_label, psize)) + g - 13
+  x = x + 20 + math.max(text_w("100%", psize), text_w(pct_label, psize)) + g - 9
   w.draw("cpu_temp", x, LIFT, h, view_temp, 18)
   local temp_label = celsius and (tostring(celsius) .. "°C") or "n/a"
   local tcol = ct.color
   if celsius and ct.critical_temp and celsius >= ct.critical_temp then tcol = ct.critical_color or ct.color
   elseif celsius and ct.warning_temp and celsius >= ct.warning_temp then tcol = ct.warning_color or ct.color end
   sd.text(x + 20, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, temp_label, psize, tcol)
-  x = x + slot.temp + g - 2
+  x = x + slot.temp + g - 5
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   x = x + LEAD
@@ -302,7 +302,7 @@ local function draw_combo(wd, h)
   x = x + math.max(text_w(ptxt, psize), text_w("999 W", psize)) + TRAIL + g
   -- The memory group sits 10px closer, on top of the shared TRIM, like
   -- the earlier layout had it: icon from the native view, value by hand.
-  x = x - 8
+  x = x - 6
   w.draw("memory", x, LIFT, h, view_mem, 18)
   local mem_label = tostring(mem_pct) .. "%"
   local mcol = cm.color

@@ -299,7 +299,11 @@ local function draw_combo(wd, h)
   -- Reserved total: fixed slots plus the memory view's three-digit
   -- slack. Constant for every normal reading; a four-digit watts value
   -- or similar would grow it once, never shrink it.
-  local res = x + u + (3 - d4) * DW
+  -- The memory view hands back its whole 52px slot and fits the value
+  -- to the slot's right edge, so the slot edge is the real right edge:
+  -- adding digit slack on top only leaves dead air in front of the next
+  -- widget.
+  local res = x + u + TRIM
   if res > width then
     width = res
     host.redraw()

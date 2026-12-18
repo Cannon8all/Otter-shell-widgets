@@ -231,7 +231,7 @@ local function sw(s)
     return math.max(text_w(s, FONT_SIZE), SLOT)
 end
 local function content_width(s1, s2)
-    return LEAD + 6 + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
+    return LEAD + 2 + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
          + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2) + 6
 end
 
@@ -274,7 +274,7 @@ return {
         local wU = text_w(UP, FONT_SIZE)
         local w1 = sw(s1)
         local w2 = sw(s2)
-        local x = LEAD + 6
+        local x = LEAD + 2
         sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
         x = x + wD + GAP
         sd.text(x, y, s1, FONT_SIZE, col)

@@ -290,9 +290,11 @@ local function draw_combo(wd, h)
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize, ptxt, psize, pcolor)
   x = x + text_w(ptxt, psize) + TRAIL + g
   -- The memory view carries the largest leading pad of the natives, so
-  -- the group is drawn 10px closer, on top of the shared TRIM.
+  -- the group is drawn 10px closer, on top of the shared TRIM. One pixel
+  -- up as well: the view's small % unit sits on the very bottom of the
+  -- slot and loses its last row to the bar edge otherwise.
   x = x - 8
-  u = w.draw("memory", x, 0, h, view_mem, nil) - TRIM
+  u = w.draw("memory", x, -1, h, view_mem, nil) - TRIM
   nat.mem[d4] = u
   sd.finish()
 

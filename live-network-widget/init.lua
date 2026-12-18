@@ -20,8 +20,8 @@ local net = require("otter.desktop.network")
 -- Bar config for the three native views, re-read on bar reload.
 local c = bar.config("network")
 
-local DOWN = "\239\128\153"   -- download tray glyph, same pictogram family as
-local UP = "\239\130\147"     -- the combo widget's icons
+local DOWN = "\239\128\154"   -- circled down arrow, outlined style like the
+local UP = "\239\128\155"     -- combo widget's icons
 local FONT_SIZE = 12          -- matches the native widgets' digit height
 local LEAD = 2                -- px pad before the first icon
 local GAP = 6                 -- px between icon and value, like the combo
@@ -216,15 +216,20 @@ local function text_w(s, size)
 end
 
 local function fmt_rate(mbps)
+    -- Four characters at most, so the fixed slot never wastes a digit's
+    -- width of trailing air: one decimal below 100, whole megabits at or
+    -- above it.
+    if mbps >= 100 then return string.format("%.0f", mbps) end
     return string.format("%.1f", mbps)
 end
 
--- Fixed slot as wide as the biggest value ("000.0"): the widget keeps one
--- size for ever, so a digit coming or going never pushes the other
--- widgets around.
+-- Fixed slot as wide as the biggest value fmt_rate can print (four
+-- characters): the widget keeps one size for ever, so a digit coming or
+-- going never pushes the other widgets around, and the reserved slack
+-- stays about a digit's width, not three.
 local slot = 0
 local function fixed_width()
-    if slot == 0 then slot = text_w("000.0", FONT_SIZE) end
+    if slot == 0 then slot = text_w("99.9", FONT_SIZE) end
     return LEAD * 2 + GAP * 2 + MID + text_w(DOWN, FONT_SIZE)
          + text_w(UP, FONT_SIZE) + slot * 2
 end
@@ -250,10 +255,10 @@ return {
         local y = math.floor((h - FONT_SIZE) / 2) - 2
         local col = c.color
         fixed_width() -- makes sure the slot is measured before first use
-        -- Pack the two groups tight and spread the reserved three-digit
-        -- slack evenly over the three spaces (before the first arrow,
-        -- between the groups, after the last value), so the distance
-        -- between values stays even while the allocation stays fixed.
+        -- Pack the two groups tight from a small lead. The slot reserves
+        -- four characters per value; the leftover slack stays at the
+        -- right edge but only ever about a digit wide, thanks to the
+        -- fmt_rate cap.
         local s1 = fmt_rate(rx_mbps)
         local s2 = fmt_rate(tx_mbps)
         local wD = text_w(DOWN, FONT_SIZE)

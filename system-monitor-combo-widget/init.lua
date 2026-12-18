@@ -250,26 +250,14 @@ local function draw_combo(wd, h)
   local pisize = math.min(ICON_SIZE, h - 6)
   local piy = math.floor((h - pisize) / 2) - 1
   local ptxt = power_label()
-  local pu = LEAD + (iname and (pisize + GAP) or 0)
-             + text_w(ptxt, psize) + TRAIL
   local d1 = dnum(cpu_pct)
   local d2 = dnum(celsius or 0)
-  local d3 = dnum(ptxt)
   local d4 = dnum(mem_pct)
 
-  -- Gap spread: the reserved three-digit slack that the current
-  -- readings do not need is divided evenly over the three gaps, so
-  -- the distance between groups stays even. Uses the previous frame's
-  -- used widths; the first frames simply draw tight.
-  local c1 = nat.cpu[d1]
-  local c2 = nat.temp[d2]
-  local c4 = nat.mem[d4]
-  local e = 0
-  if c1 and c2 and c4 then
-    local packed = c1 - 13 + c2 - 7 + c4 + pu - 8 + 3 * GROUP
-    e = math.max(0, math.floor((width - packed) / 3))
-  end
-  local g = GROUP + e
+  -- Fixed slots: every group reserves the width of a three-digit
+  -- reading, so the icons sit at one spot for ever and only the values
+  -- change inside their slots.
+  local g = GROUP
 
   -- Every group is lifted one pixel together. The memory view's small %
   -- unit hangs below the digit baseline and loses its last row to the
@@ -279,11 +267,10 @@ local function draw_combo(wd, h)
   local x = 0
   local u = w.draw("cpu_load", x, LIFT, h, view_cpu, nil) - TRIM
   nat.cpu[d1] = u
-  x = x + u + g - 13
-  local x2 = x
+  x = x + u + (3 - d1) * DW + g - 13
   u = w.draw("cpu_temp", x, LIFT, h, view_temp, nil) - TRIM
   nat.temp[d2] = u
-  x = x + u + g - 7
+  x = x + u + (3 - d2) * DW + g - 7
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   x = x + LEAD
@@ -296,7 +283,7 @@ local function draw_combo(wd, h)
   -- the ink offset for this size, so it stays on one baseline at any bar
   -- height.
   sd.text(x, math.floor(h / 2) + math.floor(psize / 3) - psize - 1, ptxt, psize, pcolor)
-  x = x + text_w(ptxt, psize) + TRAIL + g
+  x = x + math.max(text_w(ptxt, psize), text_w("999 W", psize)) + TRAIL + g
   -- The memory view carries the largest leading pad of the natives, so
   -- the group is drawn 10px closer, on top of the shared TRIM. One pixel
   -- up as well: the view's small % unit sits on the very bottom of the
@@ -309,13 +296,10 @@ local function draw_combo(wd, h)
   nat.mem[d4] = u
   sd.finish()
 
-  -- Reserved total for the current digit counts. The allocation only
-  -- ever grows, when a wider reading appears, so other widgets never
-  -- get pushed around by a digit coming or going.
-  local res = u + (3 - d4) * DW
-  res = res + (nat.cpu[d1] or u) + (3 - d1) * DW
-  res = res + (nat.temp[d2] or u) + (3 - d2) * DW
-  res = res + pu + (3 - d3) * DW
+  -- Reserved total: fixed slots plus the memory view's three-digit
+  -- slack. Constant for every normal reading; a four-digit watts value
+  -- or similar would grow it once, never shrink it.
+  local res = x + u + (3 - d4) * DW
   if res > width then
     width = res
     host.redraw()

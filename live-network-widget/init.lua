@@ -216,20 +216,19 @@ local function text_w(s, size)
 end
 
 local function fmt_rate(mbps)
-    -- One decimal below 100 Mb, whole megabits at or above it, so the
-    -- slot never needs more than four characters.
-    if mbps >= 100 then return string.format("%.0f", mbps) end
+    -- One decimal at every speed, up to four integer digits
+    -- ("1234.5"); the slot reserves that worst case.
     return string.format("%.1f", mbps)
 end
 
 -- Fixed value slots: the icons and the slot boundaries never move, only
 -- the digits inside them change. A slot is as wide as the widest string
--- fmt_rate can print below four characters ("99.9" or "9999"); a reading
--- wider than that (gigabit bursts) still grows the allocation once.
+-- fmt_rate can print: four integer digits and one decimal ("9999.9"); a
+-- reading wider than that still grows the allocation once.
 local width = 0
-local SLOT4 = math.max(text_w("99.9", FONT_SIZE), text_w("9999", FONT_SIZE))
+local SLOT = text_w("9999.9", FONT_SIZE)
 local function sw(s)
-    return math.max(text_w(s, FONT_SIZE), SLOT4)
+    return math.max(text_w(s, FONT_SIZE), SLOT)
 end
 local function content_width(s1, s2)
     return LEAD + 6 + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)

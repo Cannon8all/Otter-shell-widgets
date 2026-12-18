@@ -220,15 +220,13 @@ local view_mem = {
 -- reserved slack is spread evenly over the gaps between the groups, so
 -- the values always sit at an even distance: tight but never touching.
 local GROUP = 6                  -- px between groups before slack spread
-local DW = text_w("0", FONT_SIZE) -- one digit's advance
-local nat = { cpu = {}, temp = {}, mem = {} } -- last used width per digit count
 
-local function dnum(s)
-  local d = #(tostring(s):match("%d+") or "0")
-  if d < 1 then d = 1 end
-  if d > 3 then d = 3 end
-  return d
-end
+-- Slot widths, calibrated once against each group's widest reading:
+-- three digits for the cpu and ram percentages ("100%"), two for the
+-- temperature ("99"). The views are handed those constants on every draw,
+-- so the icons sit at one spot for ever and only the digits change inside
+-- their slots, whatever the font does per glyph.
+local slot = {}
 
 -- Width is known only after a draw: first measure guesses (three native
 -- widgets wide), first draw reports the real width and asks for a relayout.
@@ -250,13 +248,18 @@ local function draw_combo(wd, h)
   local pisize = math.min(ICON_SIZE, h - 6)
   local piy = math.floor((h - pisize) / 2) - 1
   local ptxt = power_label()
-  local d1 = dnum(cpu_pct)
-  local d2 = dnum(celsius or 0)
-  local d4 = dnum(mem_pct)
+  -- Calibrate against the widest readings off screen before the real
+  -- values overwrite them; one frame, invisible, then constants for ever.
+  if not slot.cpu then
+    view_cpu.percent = 100
+    view_temp.celsius = 99
+    slot.cpu = w.draw("cpu_load", -400, 0, h, view_cpu, nil) - TRIM
+    slot.temp = w.draw("cpu_temp", -400, 0, h, view_temp, nil) - TRIM
+  end
 
-  -- Fixed slots: every group reserves the width of a three-digit
-  -- reading, so the icons sit at one spot for ever and only the values
-  -- change inside their slots.
+  -- Fixed slots: every group reserves the width of its widest reading,
+  -- so the icons sit at one spot for ever and only the values change
+  -- inside their slots.
   local g = GROUP
 
   -- Every group is lifted one pixel together. The memory view's small %
@@ -265,12 +268,10 @@ local function draw_combo(wd, h)
   -- so all four groups share the lift and stay on one baseline.
   local LIFT = -1
   local x = 0
-  local u = w.draw("cpu_load", x, LIFT, h, view_cpu, nil) - TRIM
-  nat.cpu[d1] = u
-  x = x + u + (3 - d1) * DW + g - 13
-  u = w.draw("cpu_temp", x, LIFT, h, view_temp, nil) - TRIM
-  nat.temp[d2] = u
-  x = x + u + (3 - d2) * DW + g - 7
+  w.draw("cpu_load", x, LIFT, h, view_cpu, slot.cpu)
+  x = x + slot.cpu + g - 13
+  w.draw("cpu_temp", x, LIFT, h, view_temp, slot.temp)
+  x = x + slot.temp + g - 7
   -- Power group, drawn by hand: icon + watts in the theme colours,
   -- sitting between the temperature and memory groups.
   x = x + LEAD
@@ -292,18 +293,12 @@ local function draw_combo(wd, h)
   -- The view clips the small % unit one column short when it lays itself
   -- out at its natural width, so it is handed a 52px slot instead: wide
   -- enough for the glyph, no wider than the gap it already reserves.
-  u = w.draw("memory", x, LIFT, h, view_mem, 52) - TRIM
-  nat.mem[d4] = u
+  w.draw("memory", x, LIFT, h, view_mem, 52)
   sd.finish()
 
-  -- Reserved total: fixed slots plus the memory view's three-digit
-  -- slack. Constant for every normal reading; a four-digit watts value
-  -- or similar would grow it once, never shrink it.
-  -- The memory view hands back its whole 52px slot and fits the value
-  -- to the slot's right edge, so the slot edge is the real right edge:
-  -- adding digit slack on top only leaves dead air in front of the next
-  -- widget.
-  local res = x + u + TRIM
+  -- Reserved total: the fixed slots, ending at the memory view's slot
+  -- edge. Constant for every reading, so nothing downstream moves.
+  local res = x + 52
   if res > width then
     width = res
     host.redraw()

@@ -23,7 +23,9 @@ local c = bar.config("network")
 local DOWN = "\239\128\154"   -- circled down arrow, outlined style like the
 local UP = "\239\128\155"     -- combo widget's icons
 local FONT_SIZE = 12          -- matches the native widgets' digit height
-local LEAD = 2                -- px pad before the first icon
+local LEAD = 4
+                               -- bar's gap this lands the ink-to-ink
+                               -- boundary on the standard 16px
 local GAP = 6                 -- px between icon and value, like the combo
 local MID = 12                -- px between the two groups
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
@@ -216,23 +218,23 @@ local function text_w(s, size)
 end
 
 local function fmt_rate(mbps)
-    -- One decimal at every speed, up to four integer digits
-    -- ("1234.5"); the slot reserves that worst case.
-    return string.format("%.1f", mbps)
+    -- Whole megabits, up to four integer digits ("9999"); the slot
+    -- reserves that worst case, so the icons never move.
+    return string.format("%.0f", mbps)
 end
 
 -- Fixed value slots: the icons and the slot boundaries never move, only
 -- the digits inside them change. A slot is as wide as the widest string
--- fmt_rate can print: four integer digits and one decimal ("9999.9"); a
--- reading wider than that still grows the allocation once.
+-- fmt_rate can print: four integer digits ("9999"); a reading wider than
+-- that still grows the allocation once.
 local width = 0
-local SLOT = text_w("9999.9", FONT_SIZE)
+local SLOT = text_w("9999", FONT_SIZE)
 local function sw(s)
     return math.max(text_w(s, FONT_SIZE), SLOT)
 end
 local function content_width(s1, s2)
-    return LEAD + 2 + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
-         + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2) + 6
+    return LEAD + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
+         + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2)
 end
 
 local function fill()
@@ -274,7 +276,7 @@ return {
         local wU = text_w(UP, FONT_SIZE)
         local w1 = sw(s1)
         local w2 = sw(s2)
-        local x = LEAD + 2
+                local x = LEAD
         sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
         x = x + wD + GAP
         sd.text(x, y, s1, FONT_SIZE, col)

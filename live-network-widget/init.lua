@@ -4,10 +4,9 @@
 -- counters with the same EMA smoothing the native widget uses. Hover shows
 -- every connection as one block: icon and name, then whether it is
 -- connected, the external IP, the internal IP and the DNS servers, in that
--- order, for wired, wireless, VPN and virtual networks alike. Clicking
--- opens on/off buttons for every interface. DNS and the external IP are
--- fetched in the background and cached, so the menu and tooltip never
--- block on the network.
+-- order, for wired, wireless, VPN and virtual networks alike. DNS and the
+-- external IP are fetched in the background and cached, so the tooltip
+-- never blocks on the network.
 
 local w = require("otter.ui.widgets")
 local host = require("otter.host")
@@ -133,7 +132,7 @@ local function refresh_external()
 end
 
 -- Kick the lookups for everything currently connected; called on load and
--- whenever the tooltip or menu finds a stale cache.
+-- whenever the tooltip finds a stale cache.
 local function kick_lookups()
     local ok, conns = pcall(net.connections)
     if not ok or type(conns) ~= "table" then return end
@@ -155,7 +154,7 @@ end
 local ORDER = { "wired", "wireless", "vpn", "virtual" }
 
 -- Interfaces we have ever seen stay listed even when they are off, so
--- switching one off in the menu does not make it disappear.
+-- the hover block does not make them disappear.
 local known = {}
 local current = {}
 
@@ -197,29 +196,6 @@ end
 
 local function is_on(cn)
     return (cn.active_path or "") ~= "" and (cn.device_state == 100 or cn.device_state == nil)
-end
-
--- ---- interface on/off ---------------------------------------------------
-
-local function set_interface(iface, want_on)
-    if not iface or iface == "" then return end
-    if want_on then
-        process.spawn({ "nmcli", "device", "connect", iface },
-            function(code) log.info("live-network: connect " .. iface .. " rc=" .. code) end)
-        return
-    end
-    -- prefer the native deactivation when we know the active connection path
-    local ok, conns = pcall(net.connections)
-    if ok and type(conns) == "table" then
-        for _, cn in ipairs(conns) do
-            if cn.iface == iface and (cn.active_path or "") ~= "" then
-                local okd = pcall(net.deactivate, cn.active_path)
-                if okd then return end
-            end
-        end
-    end
-    process.spawn({ "nmcli", "device", "disconnect", iface },
-        function(code) log.info("live-network: disconnect " .. iface .. " rc=" .. code) end)
 end
 
 -- ---- drawing ------------------------------------------------------------
@@ -440,43 +416,4 @@ return {
         return { { text = table.concat(out, "\n") } }
     end,
 
-    menu = function()
-        local g = grouped()
-        local items = {}
-        for _, cat in ipairs(ORDER) do
-            local list = g[cat]
-            if list then
-                items[#items + 1] = {
-                    kind = "item", id = "cat:" .. cat, label = ICON[cat] .. " " .. cat,
-                    depth = 0, enabled = "0",
-                }
-                for _, cn in ipairs(list) do
-                    local on = is_on(cn)
-                    items[#items + 1] = {
-                        kind = "item", id = "toggle:" .. (cn.iface or cn.name),
-                        label = "  " .. (cn.name or cn.iface) .. " - " .. (on and "on" or "off"),
-                        depth = 1, toggle = "1", checked = on and "1" or "0",
-                        enabled = "1",
-                    }
-                end
-            end
-        end
-        return items
-    end,
-
-    menu_activate = function(id)
-        if type(id) == "string" and id:match("^toggle:") then
-            local iface = id:match("^toggle:(.+)$")
-            local ok, conns = pcall(net.connections)
-            if ok and type(conns) == "table" then
-                for _, cn in ipairs(conns) do
-                    if (cn.iface or cn.name) == iface then
-                        set_interface(iface, not is_on(cn))
-                        break
-                    end
-                end
-            end
-        end
-        return { close = "1" }
-    end,
 }

@@ -46,8 +46,10 @@ local ICON = {
 }
 
 -- ---- throughput ---------------------------------------------------------
--- Same integer EMA as the native widget: rates are bytes a second, the EMA
--- keeps 8 fractional bits, `smoothing_alpha` weighs the newest of 256.
+-- Exponential smoothing on top of the native widget's `smoothing_alpha`,
+-- but weighted by elapsed time instead of by sample count: a daemon burst
+-- and the two second poll then count the same amount of seconds, so the
+-- reading cannot lurch faster just because events arrived bunched up.
 local prev_rx, prev_tx, prev_ms, ema_rx, ema_tx = 0, 0, 0, 0, 0
 local rx_mbps, tx_mbps = 0, 0
 
@@ -62,16 +64,17 @@ local function sample(rx_now, tx_now, now_ms)
         raw_rx = drx * 1000 / dt
         raw_tx = dtx * 1000 / dt
     end
-    local a = c.smoothing_alpha
+    local a = c.smoothing_alpha / 256
     if ema_rx == 0 and ema_tx == 0 then
-        ema_rx, ema_tx = raw_rx * 256, raw_tx * 256
+        ema_rx, ema_tx = raw_rx, raw_tx
     else
-        ema_rx = math.floor((a * raw_rx * 256 + (256 - a) * ema_rx) / 256)
-        ema_tx = math.floor((a * raw_tx * 256 + (256 - a) * ema_tx) / 256)
+        local f = (1 - a) ^ (dt / 1000)
+        ema_rx = raw_rx * (1 - f) + ema_rx * f
+        ema_tx = raw_tx * (1 - f) + ema_tx * f
     end
     -- bytes per second to megabits per second
-    rx_mbps = (ema_rx / 256) * 8 / 1000000
-    tx_mbps = (ema_tx / 256) * 8 / 1000000
+    rx_mbps = ema_rx * 8 / 1000000
+    tx_mbps = ema_tx * 8 / 1000000
 end
 
 -- ---- async lookups (DNS servers, external IP) ---------------------------
@@ -325,6 +328,7 @@ local function poll()
         end
         prev_dev, prev_rx, prev_tx, prev_ms = dev, rx, tx, ms
         ema_rx, ema_tx = 0, 0
+        disp_rx, disp_tx = 0, 0
         return
     end
     sample(rx, tx, ms)
@@ -332,10 +336,24 @@ end
 
 -- A frame costs a wakeup and a repaint only when the printed digits
 -- actually change; an idle line repaints nothing.
+-- The shown value lags the EMA by a step of its own size: at least a
+-- megabit, and 8% of the reading at full speed, so a digit only moves
+-- when the line really moved and a busy line settles on a number instead
+-- of flickering between neighbours.
+local disp_rx, disp_tx = 0, 0
+
+local function damp(cur, target)
+    if math.abs(target - cur) >= math.max(1, 0.08 * math.abs(cur)) then
+        return target
+    end
+    return cur
+end
+
 local last_sig = ""
 local function tick()
     poll()
-    local sig = fmt_rate(rx_mbps) .. "|" .. fmt_rate(tx_mbps)
+    disp_rx, disp_tx = damp(disp_rx, rx_mbps), damp(disp_tx, tx_mbps)
+    local sig = fmt_rate(disp_rx) .. "|" .. fmt_rate(disp_tx)
     if sig ~= last_sig then host.redraw() end
 end
 
@@ -345,8 +363,10 @@ end
 fill()
 net.subscribe(tick)
 -- Stats ticks alone leave the reading stale between network events, so
--- the poll runs on its own second as well.
-timer.every(1000, tick)
+-- the poll runs on its own two second beat: half the repaint rate of the
+-- native widget and a longer window per rate, which is what stops the
+-- digits dancing.
+timer.every(2000, tick)
 timer.after(1200, kick_lookups)
 timer.every(TTL_MS, kick_lookups)
 
@@ -365,8 +385,8 @@ return {
         -- Pack the two groups tight from a small lead and grow the
         -- allocation to the widest reading ever seen, so the right edge
         -- never carries a column of reserved air.
-        local s1 = fmt_rate(rx_mbps)
-        local s2 = fmt_rate(tx_mbps)
+        local s1 = fmt_rate(disp_rx)
+        local s2 = fmt_rate(disp_tx)
         last_sig = s1 .. "|" .. s2
         local need = content_width(s1, s2)
         if need > width then

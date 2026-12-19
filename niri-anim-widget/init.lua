@@ -16,20 +16,21 @@ local log = require("otter.log")
 
 local ANIM_DIR = "/home/cannonball/.config/niri/animations"
 local SET_SCRIPT = "/home/cannonball/.local/bin/niri-anim-set.sh"
--- U+2726 four-pointed star: monochrome in the UI fonts, so the theme
+-- U+2756 cluster of diamonds: monochrome in the UI fonts, so the theme
 -- colour applies. (U+2728 sparkles renders from Noto Color Emoji, which
 -- ignores the fill colour entirely and cannot follow a theme swap;
 -- U+2605 falls back to a filled rectangle here.)
-local GLYPH = "\226\156\166"
-local GLYPH_SIZE = 18            -- the star's ink is half an em, so draw
-                                 -- it larger than the chip digits to
-                                 -- match the neighbouring icons' weight
+local GLYPH = "\226\157\150"
+local GLYPH_SIZE = 14            -- sized so the diamond cluster's ink
+                                 -- stays inside the icon slot and
+                                 -- matches the neighbouring icons'
+                                 -- weight
 local SLOT = 16                  -- fixed icon slot; text width of the
                                  -- emoji-range glyph over-reports its
                                  -- advance and left dead air on the right
--- Measured ink width of the star at GLYPH_SIZE, in pixels; the slot
+-- Measured ink width of the glyph at GLYPH_SIZE, in pixels; the slot
 -- centres this so the glyph sits in the middle of its own air.
-local INK_W = 9
+local INK_W = 13
 
 local presets = {}               -- preset names, directory order
 local active = nil               -- name of the linked preset

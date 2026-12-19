@@ -11,16 +11,25 @@ local host = require("otter.host")
 local timer = require("otter.timer")
 local process = require("otter.process")
 local theme = require("otter.theme")
+
 local log = require("otter.log")
 
 local ANIM_DIR = "/home/cannonball/.config/niri/animations"
 local SET_SCRIPT = "/home/cannonball/.local/bin/niri-anim-set.sh"
-local GLYPH = "\226\156\168"     -- sparkles
-local FONT_SIZE = 12             -- a little taller than the chip digits
+-- U+2726 four-pointed star: monochrome in the UI fonts, so the theme
+-- colour applies. (U+2728 sparkles renders from Noto Color Emoji, which
+-- ignores the fill colour entirely and cannot follow a theme swap;
+-- U+2605 falls back to a filled rectangle here.)
+local GLYPH = "\226\156\166"
+local GLYPH_SIZE = 18            -- the star's ink is half an em, so draw
+                                 -- it larger than the chip digits to
+                                 -- match the neighbouring icons' weight
 local SLOT = 16                  -- fixed icon slot; text width of the
                                  -- emoji-range glyph over-reports its
                                  -- advance and left dead air on the right
-local INK = 13                   -- the glyph's ink width at FONT_SIZE
+-- Measured ink width of the star at GLYPH_SIZE, in pixels; the slot
+-- centres this so the glyph sits in the middle of its own air.
+local INK_W = 9
 
 local presets = {}               -- preset names, directory order
 local active = nil               -- name of the linked preset
@@ -87,13 +96,25 @@ return {
         sd.begin(wd, h)
         sd.rect(0, 0, wd, h, 0x00000000, 4)
         sd.hit(1)
-        local size = math.min(FONT_SIZE, h - 4)
+        local size = math.min(GLYPH_SIZE, h - 4)
+        if size < 4 then
+            -- Degenerate height: nothing readable to draw.
+            sd.finish()
+            return
+        end
+        -- Follow the bar: the native widgets tint their icons with the
+        -- theme foreground, so the glyph takes the same colour and
+        -- repaints on a theme swap via the subscription below.
         local ok, t = pcall(theme.get)
-        local col = ok and t.colors and t.colors.accent or nil
-        -- Centre the ink, not the reported advance: the sparkles glyph is
-        -- thinner than its slot, so centre the measured ink width.
-        sd.text(math.floor((wd - INK) / 2), math.floor((h - size) / 2) - 1,
-            GLYPH, size, col)
+        local col = ok and t.colors and (t.colors.foreground or t.colors.accent) or nil
+        -- Measured on this machine: the star's ink centre lands five
+        -- eighths of an em below the sd.text origin and the ink is half
+        -- an em tall, so aim the centre one pixel above the band
+        -- middle, where the neighbouring icons sit. Both offsets scale
+        -- with the size, so the glyph stays centred at every bar
+        -- height.
+        local y = math.floor(h / 2) - math.floor(size * 5 / 8) - 1
+        sd.text(math.floor((wd - INK_W) / 2), y, GLYPH, size, col)
         sd.finish()
     end,
 

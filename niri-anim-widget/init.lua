@@ -58,6 +58,7 @@ local function refresh()
         if sig == last_sig then return end
         last_sig = sig
         presets, active = list, act
+        log.info("niri-anim: " .. #list .. " presets, active " .. tostring(act))
         host.redraw()
     end)
 end
@@ -76,6 +77,12 @@ end
 local function glyph_w(size)
     return text_w(GLYPH, size)
 end
+
+-- Fetch the listing at load so the first click already has it, and keep
+-- it fresh in the background so a preset changed by the cycle button or
+-- a keybind is never stale in the menu.
+refresh()
+timer.every(5000, refresh)
 
 return {
     measure = function(max_w, max_h)
@@ -116,6 +123,9 @@ return {
                 checked = (name == active) and "1" or "0",
                 enabled = "1",
             }
+        end
+        if #items == 0 then
+            items[1] = { kind = "item", id = "", label = "No animation presets found", enabled = "0" }
         end
         return items
     end,

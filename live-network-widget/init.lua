@@ -51,13 +51,12 @@ local ICON = {
 local prev_rx, prev_tx, prev_ms, ema_rx, ema_tx = 0, 0, 0, 0, 0
 local rx_mbps, tx_mbps = 0, 0
 
-local function sample(s)
-    if not s.available then return end
-    local now_ms = timer.now_ms()
+local function sample(rx_now, tx_now, now_ms)
+    now_ms = now_ms or timer.now_ms()
     local dt = prev_ms > 0 and now_ms - prev_ms or 0
-    local drx = math.max(0, s.rx_bytes - prev_rx)
-    local dtx = math.max(0, s.tx_bytes - prev_tx)
-    prev_rx, prev_tx, prev_ms = s.rx_bytes, s.tx_bytes, now_ms
+    local drx = math.max(0, rx_now - prev_rx)
+    local dtx = math.max(0, tx_now - prev_tx)
+    prev_rx, prev_tx, prev_ms = rx_now, tx_now, now_ms
     local raw_rx, raw_tx = 0, 0
     if dt > 0 then
         raw_rx = drx * 1000 / dt
@@ -245,12 +244,98 @@ local function content_width(s1, s2)
     return LEAD + math.max(rw, uw) + TRAIL
 end
 
+-- The native status() aggregate sums every connected device, so a bridge
+-- or VM tap carries its internal traffic into the reading, and a tap whose
+-- cumulative counters join the aggregate after a flap spends them as one
+-- sample of traffic: hundreds of megabits of phantom upload. The physical
+-- device's own sysfs counters are the honest source; the aggregate stays
+-- as the fallback when sysfs cannot be read.
+local VIRT = { lo = true, virbr = true, vnet = true, tap = true, docker = true,
+    ["br-"] = true, p2p = true, vmnet = true, tun = true }
+
+local function virtual_name(name)
+    for pre in pairs(VIRT) do
+        if name:sub(1, #pre) == pre then return true end
+    end
+    return false
+end
+
+local function pick_device()
+    local ok, conns = pcall(net.connections)
+    if not ok or type(conns) ~= "table" then return nil end
+    local best
+    for _, cn in ipairs(conns) do
+        local iface = cn.iface
+        if iface and iface ~= "" and not virtual_name(iface) and is_on(cn) then
+            local cat = classify(cn)
+            if cat == "wired" then return iface end
+            if not best and (cat == "wireless" or cat == "vpn") then best = iface end
+        end
+    end
+    return best
+end
+
+-- The widget sandbox has no file access, so the counters arrive through
+-- spawn callbacks and rest in stat_cache until the next poll reads them.
+local stat_cache = nil        -- { iface, rx, tx, ms }
+local stat_busy = false
+
+local function refresh_counters(iface)
+    if stat_busy then return end
+    stat_busy = true
+    local base = "/sys/class/net/" .. iface .. "/statistics/"
+    process.spawn({ "sh", "-c", "cat " .. base .. "rx_bytes " .. base .. "tx_bytes" },
+        function(code, out)
+            stat_busy = false
+            if code ~= 0 or not out then return end
+            local rx, tx = out:match("(%d+)%s+(%d+)")
+            if not rx then return end
+            stat_cache = { iface = iface, rx = tonumber(rx), tx = tonumber(tx),
+                ms = timer.now_ms() }
+            host.redraw()
+        end)
+end
+
+local prev_dev
+local function poll()
+    local dev = pick_device()
+    local rx, tx, ms
+    if dev then
+        -- Ask for the counters every poll; the sample below reads whatever
+        -- the last callback left behind, so a missing or stale spawn never
+        -- freezes the reading on one pair of values.
+        refresh_counters(dev)
+        local cch = stat_cache
+        if not cch or cch.iface ~= dev then return end
+        rx, tx, ms = cch.rx, cch.tx, cch.ms
+    else
+        local s = net.status()
+        if not s or not s.available then return end
+        dev = "aggregate"
+        rx, tx = s.rx_bytes, s.tx_bytes
+        ms = timer.now_ms()
+    end
+    if dev ~= prev_dev then
+        -- Counters of two devices are not comparable: park this sample
+        -- instead of spending a jump as one sample of traffic.
+        if dev ~= "aggregate" then
+            log.info("live-network: throughput from " .. dev)
+        end
+        prev_dev, prev_rx, prev_tx, prev_ms = dev, rx, tx, ms
+        ema_rx, ema_tx = 0, 0
+        return
+    end
+    sample(rx, tx, ms)
+end
+
 local function fill()
-    local s = net.status()
-    sample(s)
+    poll()
 end
 fill()
 net.subscribe(function() fill(); host.redraw() end)
+-- Stats ticks alone leave the reading stale between network events, so
+-- the poll runs on its own second as well.
+timer.every(1000, function() poll(); host.redraw() end)
 timer.after(1200, kick_lookups)
 timer.every(TTL_MS, kick_lookups)
 

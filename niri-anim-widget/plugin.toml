@@ -1,5 +1,5 @@
 name = "niri-anim-widget"
-version = "0.1.0"
+version = "0.2.0"
 kind = "widget"
 description = "Pick the niri animation preset from a bar menu, keeping the switcher OSD"
-capabilities = ["spawn"]
+capabilities = ["spawn", "fs:~/.config/niri/animations"]

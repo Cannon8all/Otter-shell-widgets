@@ -11,6 +11,10 @@ local host = require("otter.host")
 local timer = require("otter.timer")
 local process = require("otter.process")
 local theme = require("otter.theme")
+-- Granted by the fs: capability in plugin.toml; missing it is not an
+-- error, the poll below then covers the refresh.
+local fs_ok, fs = pcall(require, "otter.fs")
+if not fs_ok then fs = nil end
 
 local log = require("otter.log")
 
@@ -83,7 +87,14 @@ end
 -- it fresh in the background so a preset changed by the cycle button or
 -- a keybind is never stale in the menu.
 refresh()
-timer.every(5000, refresh)
+-- Hear about preset changes through the file watch so an idle widget
+-- costs no wakeup; the slow poll stays as the fallback for setups
+-- where the watch is refused.
+local watched = false
+if fs and fs.watch then
+    watched = fs.watch(ANIM_DIR, function() refresh() end) ~= nil
+end
+if not watched then timer.every(5000, refresh) end
 -- Theme swaps do not change the listing, so the glyph colour is the one
 -- thing here that needs a repaint of its own.
 theme.subscribe(function() host.redraw() end)

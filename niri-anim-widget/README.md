@@ -27,9 +27,11 @@ menu, and the glyph repaints whenever the theme changes.
   links a preset and shows the OSD, and `niri-anim-toggle.sh`, which
   cycles to the next preset for keybinds and buttons. Both ship in
   `scripts/` in this folder and `install.sh` puts them in place.
-- The `spawn` capability, which `plugin.toml` grants. The widget has
-  no file access of its own and reads the folder through one shell
-  call.
+- The `spawn` and `fs:~/.config/niri/animations` capabilities, which
+  `plugin.toml` grants. The widget reads the folder through one shell
+  call and watches it for changes, so an idle widget redraws on file
+  events rather than a poll. A slow poll stays as the fallback for
+  setups where the watch is refused.
 - A font with monochrome coverage of U+2756 in the bar font stack,
   such as DejaVu Sans. A color emoji font would draw the glyph untinted
   and it could not follow the theme.

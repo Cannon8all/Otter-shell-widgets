@@ -22,7 +22,9 @@ menu, and the glyph repaints whenever the theme changes.
   `current_animation.kdl` symlink pointing at the running one.
 - The switcher scripts in `~/.local/bin`: `niri-anim-set.sh`, which
   links a preset and shows the OSD, and `niri-anim-toggle.sh`, which
-  cycles to the next preset for keybinds and buttons.
+  cycles to the next preset for keybinds and buttons. Both ship in
+  `scripts/` in this folder and the repo's `install.sh` puts them in
+  place.
 - The `spawn` capability, which `plugin.toml` grants. The widget has
   no file access of its own and reads the folder through one shell
   call.
@@ -46,6 +48,9 @@ menu, and the glyph repaints whenever the theme changes.
 3. Restart the bar. The first click already has the preset list. If the
    menu says "No animation presets found", check the folder path and
    the scripts described below.
+
+From a checkout of the whole repo, `./install.sh` at the root does the
+same copy and installs the two switcher scripts into `~/.local/bin`.
 
 ## Paths
 

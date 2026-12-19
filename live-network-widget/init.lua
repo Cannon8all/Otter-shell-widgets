@@ -281,9 +281,12 @@ return {
         local y_bot = math.floor(h / 2) - 2
         local y_top = y_bot - (FONT_SIZE + 3)
         sd.text(LEAD, y_top, UP, FONT_SIZE, c.upload_color or col)
-        sd.text(LEAD + wU + GAP, y_top, s2, FONT_SIZE, col)
+        -- The circle glyphs run two pixels taller than the digits, so the
+        -- value text drops one pixel to sit centred on its icon instead of
+        -- sharing the icon's top edge.
+        sd.text(LEAD + wU + GAP, y_top + 1, s2, FONT_SIZE, col)
         sd.text(LEAD, y_bot, DOWN, FONT_SIZE, c.download_color or col)
-        sd.text(LEAD + wD + GAP, y_bot, s1, FONT_SIZE, col)
+        sd.text(LEAD + wD + GAP, y_bot + 1, s1, FONT_SIZE, col)
         sd.finish()
     end,
 

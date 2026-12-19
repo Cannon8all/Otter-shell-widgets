@@ -33,7 +33,6 @@ local TRAIL = -7               -- the widget claims seven pixels less than it
 -- the workspaces chip instead of thirteen, and the bar does not clip the
 -- overflow. The fixed four-digit slots still keep the chip from moving
 -- while traffic changes.
-                              -- widget edge, bearing included on 2px
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
 
 -- Category icons, verified to render in the bar font stack: a plain

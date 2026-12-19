@@ -7,7 +7,6 @@
 -- background, so a preset changed outside the menu is never stale, and
 -- the glyph repaints only when the running preset actually changes.
 
-local w = require("otter.ui.widgets")
 local host = require("otter.host")
 local timer = require("otter.timer")
 local process = require("otter.process")
@@ -18,12 +17,14 @@ local ANIM_DIR = "/home/cannonball/.config/niri/animations"
 local SET_SCRIPT = "/home/cannonball/.local/bin/niri-anim-set.sh"
 local GLYPH = "\226\156\168"     -- sparkles
 local FONT_SIZE = 12             -- a little taller than the chip digits
-local PAD = 8                    -- air on both sides of the glyph
+local SLOT = 16                  -- fixed icon slot; text width of the
+                                 -- emoji-range glyph over-reports its
+                                 -- advance and left dead air on the right
+local INK = 13                   -- the glyph's ink width at FONT_SIZE
 
 local presets = {}               -- preset names, directory order
 local active = nil               -- name of the linked preset
 local busy = false
-local width = 0
 
 -- One shell call answers both questions: which preset the link points
 -- at, and every preset that exists. The sandbox has no file access, so
@@ -63,19 +64,9 @@ local function refresh()
     end)
 end
 
-local function text_w(s, size)
-    local ok, v = pcall(w.text_width, s, size)
-    if ok and type(v) == "number" and v > 0 then return v end
-    return #s * size * 0.72 + 4
-end
-
 -- "shader-colour-distance" becomes "Shader colour distance" for the menu.
 local function pretty(n)
     return (n:gsub("[-_]", " "):gsub("^%l", string.upper))
-end
-
-local function glyph_w(size)
-    return text_w(GLYPH, size)
 end
 
 -- Fetch the listing at load so the first click already has it, and keep
@@ -83,12 +74,13 @@ end
 -- a keybind is never stale in the menu.
 refresh()
 timer.every(5000, refresh)
+-- Theme swaps do not change the listing, so the glyph colour is the one
+-- thing here that needs a repaint of its own.
+theme.subscribe(function() host.redraw() end)
 
 return {
     measure = function(max_w, max_h)
-        -- First frame has no reading yet; the glyph guess is replaced by
-        -- the real one as soon as draw runs.
-        return (width > 0 and width) or glyph_w(FONT_SIZE) + PAD, max_h
+        return SLOT, max_h
     end,
 
     draw = function(wd, h)
@@ -96,15 +88,11 @@ return {
         sd.rect(0, 0, wd, h, 0x00000000, 4)
         sd.hit(1)
         local size = math.min(FONT_SIZE, h - 4)
-        local tw = glyph_w(size)
-        local need = tw + PAD
-        if need > width then
-            width = need
-            host.redraw()
-        end
         local ok, t = pcall(theme.get)
         local col = ok and t.colors and t.colors.accent or nil
-        sd.text(math.floor((wd - tw) / 2), math.floor((h - size) / 2) - 1,
+        -- Centre the ink, not the reported advance: the sparkles glyph is
+        -- thinner than its slot, so centre the measured ink width.
+        sd.text(math.floor((wd - INK) / 2), math.floor((h - size) / 2) - 1,
             GLYPH, size, col)
         sd.finish()
     end,

@@ -1,4 +1,4 @@
--- niri-anim-widget: one sparkles glyph in the bar for the niri
+-- niri-anim-widget: one diamond-cluster glyph in the bar for the niri
 -- animation switcher. The click menu lists every preset in the
 -- animations folder with the running one checked; picking one points
 -- current_animation.kdl at it through niri-anim-set.sh, which keeps the

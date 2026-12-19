@@ -17,14 +17,16 @@ menu, and the glyph repaints whenever the theme changes.
 
 - An otter-shell bar with plugin support (`plugin:` entries in the
   layout lines of `otter-bar.conf`).
-- The niri compositor with animation presets in
-  `~/.config/niri/animations`: one `*.kdl` file per preset plus a
-  `current_animation.kdl` symlink pointing at the running one.
+- The niri compositor and an animations folder,
+  `~/.config/niri/animations`, holding one `*.kdl` file per preset
+  plus a `current_animation.kdl` symlink pointing at the running one.
+  The presets ship in `animations/` in this folder and `install.sh`
+  copies them there; an existing symlink is left alone, a missing one
+  is created from the first preset.
 - The switcher scripts in `~/.local/bin`: `niri-anim-set.sh`, which
   links a preset and shows the OSD, and `niri-anim-toggle.sh`, which
   cycles to the next preset for keybinds and buttons. Both ship in
-  `scripts/` in this folder and the repo's `install.sh` puts them in
-  place.
+  `scripts/` in this folder and `install.sh` puts them in place.
 - The `spawn` capability, which `plugin.toml` grants. The widget has
   no file access of its own and reads the folder through one shell
   call.
@@ -49,10 +51,13 @@ menu, and the glyph repaints whenever the theme changes.
    menu says "No animation presets found", check the folder path and
    the scripts described below.
 
-The `install.sh` in this folder does the same copy and installs the
-two switcher scripts into `~/.local/bin`. It never edits the bar
-conf; it only reports whether the layout line already lists the
-widget.
+The `install.sh` in this folder does the same copy, installs the two
+switcher scripts into `~/.local/bin` and copies the presets in
+`animations/` into `~/.config/niri/animations`, creating the
+`current_animation.kdl` link only when the folder has none. It never
+edits the bar conf; it only reports whether the layout line already
+lists the widget. Set `NIRI_ANIM_DIR` to place the presets somewhere
+other than the default folder.
 
 ## Paths
 

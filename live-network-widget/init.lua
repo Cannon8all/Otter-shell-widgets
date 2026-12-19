@@ -98,11 +98,16 @@ local function refresh_dns(iface)
             if code == 0 and out and #out > 0 then
                 local lines = {}
                 for line in out:gmatch("[^\r\n]+") do lines[#lines + 1] = line end
-                dns_cache[iface] = { value = table.concat(lines, ", "), at = now_ms() }
+                local value = table.concat(lines, ", ")
+                local old = dns_cache[iface]
+                dns_cache[iface] = { value = value, at = now_ms() }
+                -- A frame is earned only when the answer actually changed.
+                if not old or old.value ~= value then host.redraw() end
             else
+                local old = dns_cache[iface]
                 dns_cache[iface] = { value = "n/a", at = now_ms() }
+                if not old or old.value ~= "n/a" then host.redraw() end
             end
-            host.redraw()
         end)
 end
 
@@ -114,12 +119,10 @@ local function refresh_external()
         function(code, out)
             ext_busy = false
             local v = out and out:gsub("%s+$", "")
-            if code == 0 and v and #v > 0 then
-                ext_cache = { value = v, at = now_ms() }
-            else
-                ext_cache = { value = "n/a", at = now_ms() }
-            end
-            host.redraw()
+            local value = (code == 0 and v and #v > 0) and v or "n/a"
+            local old = ext_cache
+            ext_cache = { value = value, at = now_ms() }
+            if not old or old.value ~= value then host.redraw() end
         end)
 end
 
@@ -292,7 +295,6 @@ local function refresh_counters(iface)
             if not rx then return end
             stat_cache = { iface = iface, rx = tonumber(rx), tx = tonumber(tx),
                 ms = timer.now_ms() }
-            host.redraw()
         end)
 end
 
@@ -328,14 +330,23 @@ local function poll()
     sample(rx, tx, ms)
 end
 
+-- A frame costs a wakeup and a repaint only when the printed digits
+-- actually change; an idle line repaints nothing.
+local last_sig = ""
+local function tick()
+    poll()
+    local sig = fmt_rate(rx_mbps) .. "|" .. fmt_rate(tx_mbps)
+    if sig ~= last_sig then host.redraw() end
+end
+
 local function fill()
     poll()
 end
 fill()
-net.subscribe(function() fill(); host.redraw() end)
+net.subscribe(tick)
 -- Stats ticks alone leave the reading stale between network events, so
 -- the poll runs on its own second as well.
-timer.every(1000, function() poll(); host.redraw() end)
+timer.every(1000, tick)
 timer.after(1200, kick_lookups)
 timer.every(TTL_MS, kick_lookups)
 
@@ -356,6 +367,7 @@ return {
         -- never carries a column of reserved air.
         local s1 = fmt_rate(rx_mbps)
         local s2 = fmt_rate(tx_mbps)
+        last_sig = s1 .. "|" .. s2
         local need = content_width(s1, s2)
         if need > width then
             width = need

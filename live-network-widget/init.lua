@@ -26,8 +26,8 @@ local FONT_SIZE = 12          -- matches the native widgets' digit height
 local LEAD = 4
                                -- bar's gap this lands the ink-to-ink
                                -- boundary on the standard 16px
-local GAP = 6                 -- px between icon and value, like the combo
-local MID = 12                -- px between the two groups
+local GAP = 3                 -- px between icon and value, like the combo
+local MID = 4                 -- px between the two groups at full width
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
 
 -- Category icons, verified to render in the bar font stack: a plain

@@ -22,7 +22,8 @@ local c = bar.config("network")
 
 local DOWN = "\239\128\154"   -- circled down arrow, outlined style like the
 local UP = "\239\128\155"     -- combo widget's icons
-local FONT_SIZE = 12          -- matches the native widgets' digit height
+local FONT_SIZE = 10          -- a touch smaller than the combo digits so
+-- the two stacked rows sit lighter in the bar height
 local LEAD = 4
                                -- bar's gap this lands the ink-to-ink
                                -- boundary on the standard 16px
@@ -277,8 +278,8 @@ return {
         -- Two rows stacked in the bar height: upload on top, download on
         -- the bottom. Each row's origin keeps the font's ink offset, and
         -- the pair is centred on the bar, so it re-centres at any height.
-        local y_bot = math.floor(h / 2) - 3
-        local y_top = y_bot - FONT_SIZE
+        local y_bot = math.floor(h / 2) - 2
+        local y_top = y_bot - (FONT_SIZE + 3)
         sd.text(LEAD, y_top, UP, FONT_SIZE, c.upload_color or col)
         sd.text(LEAD + wU + GAP, y_top, s2, FONT_SIZE, col)
         sd.text(LEAD, y_bot, DOWN, FONT_SIZE, c.download_color or col)

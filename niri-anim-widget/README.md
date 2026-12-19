@@ -49,8 +49,10 @@ menu, and the glyph repaints whenever the theme changes.
    menu says "No animation presets found", check the folder path and
    the scripts described below.
 
-From a checkout of the whole repo, `./install.sh` at the root does the
-same copy and installs the two switcher scripts into `~/.local/bin`.
+The `install.sh` in this folder does the same copy and installs the
+two switcher scripts into `~/.local/bin`. It never edits the bar
+conf; it only reports whether the layout line already lists the
+widget.
 
 ## Paths
 

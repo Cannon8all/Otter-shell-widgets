@@ -27,7 +27,11 @@ local LEAD = 4
                                -- bar's gap this lands the ink-to-ink
                                -- boundary on the standard 16px
 local GAP = 3                 -- px between icon and value, like the combo
-local MID = 4                 -- px between the two groups at full width
+local MID = 1                 -- px between the download slot and the upload
+                              -- icon; the slot's right bearing lands the ink
+                              -- gap on 2px at a full-width reading
+local TRAIL = 1               -- px of air after the upload digits before the
+                              -- widget edge, bearing included on 2px
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
 
 -- Category icons, verified to render in the bar font stack: a plain
@@ -234,7 +238,7 @@ local function sw(s)
 end
 local function content_width(s1, s2)
     return LEAD + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
-         + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2)
+         + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2) + TRAIL
 end
 
 local function fill()

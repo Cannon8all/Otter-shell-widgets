@@ -27,9 +27,6 @@ local LEAD = 4
                                -- bar's gap this lands the ink-to-ink
                                -- boundary on the standard 16px
 local GAP = 3                 -- px between icon and value, like the combo
-local MID = 1                 -- px between the download slot and the upload
-                              -- icon; the slot's right bearing lands the ink
-                              -- gap on 2px at a full-width reading
 local TRAIL = 1               -- px of air after the upload digits before the
                               -- widget edge, bearing included on 2px
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
@@ -237,8 +234,11 @@ local function sw(s)
     return math.max(text_w(s, FONT_SIZE), SLOT)
 end
 local function content_width(s1, s2)
-    return LEAD + text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
-         + MID + text_w(UP, FONT_SIZE) + GAP + sw(s2) + TRAIL
+    -- The two groups stack vertically, so the allocation is the wider row
+    -- plus the lead and the trailing air, not the sum of both.
+    local rw = text_w(DOWN, FONT_SIZE) + GAP + sw(s1)
+    local uw = text_w(UP, FONT_SIZE) + GAP + sw(s2)
+    return LEAD + math.max(rw, uw) + TRAIL
 end
 
 local function fill()
@@ -261,10 +261,6 @@ return {
         sd.begin(wd, h)
         sd.rect(0, 0, wd, h, 0x00000000)
         sd.hit(1)
-        -- Vertically centre the text cell in the slot, minus the font's
-        -- ink offset, so the digits keep the native views' baseline. The
-        -- position is derived from h, so it re-centres at any bar height.
-        local y = math.floor((h - FONT_SIZE) / 2) - 3
         local col = c.color
         -- Pack the two groups tight from a small lead and grow the
         -- allocation to the widest reading ever seen, so the right edge
@@ -278,16 +274,15 @@ return {
         end
         local wD = text_w(DOWN, FONT_SIZE)
         local wU = text_w(UP, FONT_SIZE)
-        local w1 = sw(s1)
-        local w2 = sw(s2)
-                local x = LEAD
-        sd.text(x, y, DOWN, FONT_SIZE, c.download_color or col)
-        x = x + wD + GAP
-        sd.text(x, y, s1, FONT_SIZE, col)
-        x = x + w1 + MID
-        sd.text(x, y, UP, FONT_SIZE, c.upload_color or col)
-        x = x + wU + GAP
-        sd.text(x, y, s2, FONT_SIZE, col)
+        -- Two rows stacked in the bar height: upload on top, download on
+        -- the bottom. Each row's origin keeps the font's ink offset, and
+        -- the pair is centred on the bar, so it re-centres at any height.
+        local y_bot = math.floor(h / 2) - 3
+        local y_top = y_bot - FONT_SIZE
+        sd.text(LEAD, y_top, UP, FONT_SIZE, c.upload_color or col)
+        sd.text(LEAD + wU + GAP, y_top, s2, FONT_SIZE, col)
+        sd.text(LEAD, y_bot, DOWN, FONT_SIZE, c.download_color or col)
+        sd.text(LEAD + wD + GAP, y_bot, s1, FONT_SIZE, col)
         sd.finish()
     end,
 

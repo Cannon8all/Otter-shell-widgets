@@ -46,12 +46,15 @@ local ICON = {
 }
 
 -- ---- throughput ---------------------------------------------------------
--- Exponential smoothing on top of the native widget's `smoothing_alpha`,
--- but weighted by elapsed time instead of by sample count: a daemon burst
--- and the two second poll then count the same amount of seconds, so the
--- reading cannot lurch faster just because events arrived bunched up.
+-- Exponential smoothing weighted by elapsed seconds instead of by sample
+-- count, so a daemon burst and the two second poll count the same amount
+-- of time. The filter is deliberately short (time constant ~2.5 s): a
+-- speed test peak has to reach the digits within a few seconds, and the
+-- calm comes from the two second window and the hysteresis below, not
+-- from a slow filter hiding the real rate.
 local prev_rx, prev_tx, prev_ms, ema_rx, ema_tx = 0, 0, 0, 0, 0
 local rx_mbps, tx_mbps = 0, 0
+local EMA_TAU = 2.5            -- seconds to ~63% of a new true rate
 
 local function sample(rx_now, tx_now, now_ms)
     now_ms = now_ms or timer.now_ms()
@@ -64,7 +67,7 @@ local function sample(rx_now, tx_now, now_ms)
         raw_rx = drx * 1000 / dt
         raw_tx = dtx * 1000 / dt
     end
-    local a = c.smoothing_alpha / 256
+    local a = 1 - math.exp(-1 / EMA_TAU)
     if ema_rx == 0 and ema_tx == 0 then
         ema_rx, ema_tx = raw_rx, raw_tx
     else
@@ -336,14 +339,14 @@ end
 
 -- A frame costs a wakeup and a repaint only when the printed digits
 -- actually change; an idle line repaints nothing.
--- The shown value lags the EMA by a step of its own size: at least a
--- megabit, and 8% of the reading at full speed, so a digit only moves
--- when the line really moved and a busy line settles on a number instead
--- of flickering between neighbours.
+-- The shown value holds inside a small band of its own size: at least a
+-- megabit, two percent of the reading at speed, so a digit only moves
+-- when the line really moved while the number still tracks a true rate
+-- within a few percent at any size.
 local disp_rx, disp_tx = 0, 0
 
 local function damp(cur, target)
-    if math.abs(target - cur) >= math.max(1, 0.08 * math.abs(cur)) then
+    if math.abs(target - cur) >= math.max(1, 0.02 * math.abs(cur)) then
         return target
     end
     return cur

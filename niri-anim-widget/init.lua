@@ -103,11 +103,11 @@ return {
             sd.finish()
             return
         end
-        -- Follow the bar: the native widgets tint their icons with the
-        -- theme foreground, so the glyph takes the same colour and
-        -- repaints on a theme swap via the subscription below.
+        -- Follow the bar like the network widget does: the icons and
+        -- readings carry the theme accent, so the glyph takes it too
+        -- and repaints on a theme swap via the subscription below.
         local ok, t = pcall(theme.get)
-        local col = ok and t.colors and (t.colors.foreground or t.colors.accent) or nil
+        local col = ok and t.colors and (t.colors.accent or t.colors.foreground) or nil
         -- Measured on this machine: the star's ink centre lands five
         -- eighths of an em below the sd.text origin and the ink is half
         -- an em tall, so aim the centre one pixel above the band

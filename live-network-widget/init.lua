@@ -28,7 +28,11 @@ local LEAD = 4
                                -- bar's gap this lands the ink-to-ink
                                -- boundary on the standard 16px
 local GAP = 3                 -- px between icon and value, like the combo
-local TRAIL = 1               -- px of air after the upload digits before the
+local TRAIL = -7               -- the widget claims seven pixels less than it
+-- draws: at a full four-digit reading the digits end five pixels short of
+-- the workspaces chip instead of thirteen, and the bar does not clip the
+-- overflow. The fixed four-digit slots still keep the chip from moving
+-- while traffic changes.
                               -- widget edge, bearing included on 2px
 local TTL_MS = 600000         -- cache life for external IP and DNS (10 min)
 
